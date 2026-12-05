@@ -22,11 +22,12 @@
 @media (prefers-reduced-motion: reduce) { .active .dot { animation: none; } }
 .embed { display: grid; gap: 8px; }
 .composer { display: flex; gap: 10px; align-items: flex-end; }
-.composer textarea { flex: 1; resize: vertical; min-height: 3rem; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+.composer textarea { flex: 1; resize: vertical; min-height: 3rem; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-card); font: inherit; }
 
 
-.plan { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
-.plan li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+.plan { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 0; }
+.plan li { display: grid; gap: 2px; padding: 10px 0; border-top: 1px solid #e3ecf3; }
+.plan li:first-child { border-top: 0; padding-top: 0; }
 .plan li > div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .plan li > div span { color: var(--muted); font-weight: 600; }
 .plan p { margin: 0; color: var(--muted); font-size: .9rem; max-width: none; }
