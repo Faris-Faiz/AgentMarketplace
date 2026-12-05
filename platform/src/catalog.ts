@@ -29,6 +29,14 @@ export const listing = listingDetails.extend({
 const privateListing = listing.extend({ floorMinor: money })
 const visibleListing = listing.extend({ floorMinor: money.optional() })
 const listingParams = z.object({ listingId: uuid })
+// A request matches a listing when every meaningful word of it appears somewhere in the listing's title,
+// description, category or attributes, so "rtx 4070 gpu" finds "ASUS RTX 4070 Super" without needing the exact phrase.
+const fillerWords = new Set(['a', 'an', 'and', 'any', 'for', 'the', 'to', 'of', 'in', 'on', 'with', 'my', 'me', 'i', 'want', 'wanna', 'need', 'buy', 'looking', 'used', 'new', 'good', 'cheap', 'under', 'around', 'about'])
+function searchWords(query: string) {
+  const words = query.toLowerCase().split(/[^\p{L}\p{N}.+]+/u).filter(word => word && !fillerWords.has(word))
+  return words.length ? [...new Set(words)] : [query.toLowerCase()]
+}
+
 const requestParams = z.object({ id: uuid })
 const agentParams = z.object({ agentId: uuid })
 
@@ -228,6 +236,32 @@ export function registerCatalog(app: App, dispatchBuyer?: string) {
     })
   })
 
+  // A listing with no trading history is removed outright. One that buyers have already
+  // negotiated on is archived instead, so deals and audit trails keep pointing at it.
+  app.delete('/v1/listings/:listingId', {
+    schema: { params: listingParams, response: { 200: z.object({ outcome: z.enum(['deleted', 'archived']) }) } },
+  }, async request => {
+    const sellerId = human(actor(request), 'seller')
+    return tx(async client => {
+      const id = request.params.listingId
+      const { rows: [row], rowCount } = await client.query<{ status: string }>(
+        'SELECT status FROM listings WHERE id = $1 AND seller_id = $2', [id, sellerId])
+      requireOwner(rowCount, 'LISTING_NOT_FOUND', 'Listing not found.')
+      if (row.status === 'archived') return { outcome: 'archived' as const }
+      const busy = await client.query(`SELECT 1 FROM negotiations WHERE listing_id = $1 AND status = 'open'
+        UNION ALL SELECT 1 FROM approvals WHERE listing_id = $1 AND status = 'pending'`, [id])
+      if (busy.rowCount) fail(409, 'LISTING_IN_USE', 'A buyer is negotiating or approving this listing. Wait for it to finish first.')
+      const history = await client.query(`SELECT 1 FROM negotiations WHERE listing_id = $1
+        UNION ALL SELECT 1 FROM approvals WHERE listing_id = $1 UNION ALL SELECT 1 FROM deals WHERE listing_id = $1`, [id])
+      if (history.rowCount) {
+        await client.query(`UPDATE listings SET status = 'archived', revision = revision + 1 WHERE id = $1`, [id])
+        return { outcome: 'archived' as const }
+      }
+      await client.query('DELETE FROM listings WHERE id = $1', [id])
+      return { outcome: 'deleted' as const }
+    })
+  })
+
   app.post('/v1/listings/:listingId/publish', {
     schema: { params: listingParams, body: expectedRevision, response: { 200: privateListing } },
   }, async request => {
@@ -324,14 +358,16 @@ export function registerCatalog(app: App, dispatchBuyer?: string) {
     if (criteria.status !== 'active') return { items: [], nextCursor: null }
     const { cursor, limit } = request.query
     const { rows } = await db.query<Stored<z.infer<typeof listing>>>(`SELECT ${listingColumns} FROM listings
-      WHERE status = 'published' AND asking_minor <= $1 AND ($2 IS NULL OR id > $2)
-        AND instr(lower(title || ' ' || description), lower($3)) > 0
+      WHERE status = 'published' AND asking_minor <= $1 AND ($2 IS NULL OR id > $2) AND $3 IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM json_each($7) word
+          WHERE instr(lower(title || ' ' || description || ' ' || coalesce(category, '') || ' ' || attributes), word.value) = 0)
         AND ($4 IS NULL OR lower(location) = lower($4)) AND NOT EXISTS (
           SELECT 1 FROM json_each($5) requested JOIN json_each(listings.attributes) actual ON actual.key = requested.key
           WHERE actual.value <> requested.value OR (actual.type <> requested.type
             AND (actual.type NOT IN ('integer','real') OR requested.type NOT IN ('integer','real')))
         )
-      ORDER BY id LIMIT $6`, [criteria.budgetMinor, cursor, criteria.query, criteria.location, JSON.stringify(criteria.attributes), limit + 1])
+      ORDER BY id LIMIT $6`, [criteria.budgetMinor, cursor, criteria.query, criteria.location, JSON.stringify(criteria.attributes), limit + 1,
+      JSON.stringify(searchWords(criteria.query))])
     return paginate(rows.map(decodeAttributes), limit)
   })
 

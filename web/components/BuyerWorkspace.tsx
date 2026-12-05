@@ -5,7 +5,6 @@ import type { FormEvent, ReactNode } from 'react'
 import { api, ApiError, apiUrl } from '../lib/api'
 import styles from './BuyerWorkspace.module.css'
 import { BuyerChat } from './BuyerChat'
-import { AgentPod } from './AgentPod'
 
 type Page<T> = { items: T[]; nextCursor: string | null }
 type Price = { amountMinor: number; currency: 'MYR' }
@@ -175,12 +174,45 @@ function WriteFeedback({ error, status }: { error?: string; status?: string }) {
   </>
 }
 
-function ApprovalPanel({ id, userId, version, refresh, openDeal, keepSelected }: {
+type PhoneCall = {
+  id: string; status: 'queued' | 'dialing' | 'verified' | 'done' | 'failed'
+  outcome: 'approved' | 'declined' | 'unclear' | 'unavailable' | null; code: string | null
+}
+
+// Phone approval: the platform calls the buyer, who enters this code on the keypad and answers yes or no.
+function PhoneApproval({ approvalId, userId, version, refresh }: { approvalId: string; userId: string; version: number; refresh: () => void }) {
+  const call = useRead<PhoneCall | null>(`/v1/approvals/${encodeURIComponent(approvalId)}/call`, version, true, true)
+  const write = useWrite(userId, refresh)
+  const current = call?.data ?? null
+  const live = current?.status === 'queued' || current?.status === 'dialing' || current?.status === 'verified'
+  const decidedByCall = current?.status === 'done' && (current.outcome === 'approved' || current.outcome === 'declined')
+  useEffect(() => { if (decidedByCall) refresh() }, [decidedByCall, refresh])
+  return <section className="card" aria-label="Approve by phone">
+    <h4>Approve by phone</h4>
+    {live ? <>
+      <p role="status">{current.status === 'verified'
+        ? 'You are on the call. Say yes or press 1 to approve. Say no or press 2 to decline.'
+        : 'Calling your phone now. When it asks, enter this code on your keypad:'}</p>
+      {current.status !== 'verified' && current.code && <p><strong style={{ fontSize: '1.6rem', letterSpacing: '.2em' }}>{current.code}</strong></p>}
+    </> : <>
+      {current?.status === 'failed' && <p role="status">The call could not be completed. You can try again or decide here.</p>}
+      {current?.status === 'done' && (current.outcome === 'unclear' || current.outcome === 'unavailable') && <p role="status">
+        {current.outcome === 'unavailable' ? 'The offer changed during the call, so nothing was approved.' : 'The call ended without a clear decision. Nothing was approved.'}</p>}
+      {decidedByCall && <p role="status">Your {current?.outcome === 'approved' ? 'approval' : 'decline'} was recorded from the call.</p>}
+      {!decidedByCall && <button type="button" className="button secondary" disabled={write.busy}
+        onClick={() => void write.post(`/v1/approvals/${approvalId}/call`, {})}>
+        {current ? 'Call me again' : 'Call me to approve'}
+      </button>}
+    </>}
+    <WriteFeedback {...write} />
+  </section>
+}
+
+function ApprovalPanel({ id, userId, version, refresh, keepSelected }: {
   id: string
   userId: string
   version: number
   refresh: () => void
-  openDeal: (id: string) => void
   keepSelected: (id: string) => void
 }) {
   const read = useRead<ApprovalDetail>(`/v1/approvals/${encodeURIComponent(id)}`, version)
@@ -191,7 +223,6 @@ function ApprovalPanel({ id, userId, version, refresh, openDeal, keepSelected }:
     <ReadResult read={read} loading="Loading offer terms…">
       {approval => {
         const canDecide = approval.status === 'pending' && approval.decisionChannels.includes('app')
-        const dealId = approval.status === 'approved' ? approval.dealId : null
         const decide = (decision: 'yes' | 'no') => {
           keepSelected(approval.id)
           void write.post(`/v1/approvals/${approval.id}/decision`, {
@@ -224,11 +255,7 @@ function ApprovalPanel({ id, userId, version, refresh, openDeal, keepSelected }:
             </button>
             {write.busy && <span role="status">Recording your decision…</span>}
           </div>}
-          {dealId && (
-            <button type="button" className="button" onClick={() => openDeal(dealId)}>
-              View meetup
-            </button>
-          )}
+          {canDecide && <PhoneApproval approvalId={approval.id} userId={userId} version={version} refresh={refresh} />}
         </>
       }}
     </ReadResult>
@@ -552,7 +579,6 @@ export function BuyerWorkspace({ section, onNavigate }: {
   const [approvalId, setApprovalId] = useState<string | null>(null)
   const [overviewId, setOverviewId] = useState<string | null>(null)
   const [requestId, setRequestId] = useState<string | null>(null)
-  const [dealId, setDealId] = useState<string | null>(null)
   const checkedUrl = useRef(false)
   const previousSection = useRef(section)
 
@@ -584,11 +610,6 @@ export function BuyerWorkspace({ section, onNavigate }: {
     window.history.replaceState(window.history.state, '', url)
   }
 
-  function openDeal(id: string) {
-    setDealId(id)
-    onNavigate('meetups')
-  }
-
   return <ReadResult read={me} loading="Loading your buyer workspace…">
     {identity => {
       if (identity.role !== 'buyer') return <p className="error" role="alert">A buyer session is required.</p>
@@ -601,9 +622,6 @@ export function BuyerWorkspace({ section, onNavigate }: {
       const approval = snapshot?.approvals.find(item => item.status === 'pending') ?? snapshot?.approvals[0]
       const overview = section === 'overview'
       const activeApproval = (overview ? overviewId : approvalId) ?? approval?.id
-      const activeDeal = dealId ?? snapshot?.deals[0]?.id
-
-      if (section === 'pod') return <AgentPod />
 
       if (overview) {
         const others = snapshot?.approvals.filter(item => item.status === 'pending') ?? []
@@ -614,9 +632,9 @@ export function BuyerWorkspace({ section, onNavigate }: {
           {others.length > 0 && <button type="button" className="button secondary" onClick={() => onNavigate('approvals')}>
             {others.length} {others.length === 1 ? 'offer is' : 'offers are'} waiting for your decision
           </button>}
-          <BuyerChat userId={identity.userId} refresh={refresh} openPod={() => onNavigate('pod')}
+          <BuyerChat userId={identity.userId} refresh={refresh}
             renderOffer={id => <ApprovalPanel id={id} userId={identity.userId} version={version} refresh={refresh}
-              openDeal={() => undefined} keepSelected={() => undefined} />}
+              keepSelected={() => undefined} />}
             renderPayment={id => <PaymentPanel id={id} userId={identity.userId} version={version} refresh={refresh} />}
             renderMeetup={id => <MeetupPanel id={id} userId={identity.userId} version={version} refresh={refresh}
               keepSelected={() => undefined} />} />
@@ -626,25 +644,14 @@ export function BuyerWorkspace({ section, onNavigate }: {
       return <section className={`panel ${styles.section}`}>
         <div className={styles.heading}>
           <h2 className="section-title">{
-            overview ? 'Purchase decision' : section === 'requests' ? 'Your requests' : section === 'approvals' ? 'Approvals' : 'Your meetups'
+            overview ? 'Purchase decision' : section === 'requests' ? 'Your requests' : 'Approvals'
           }</h2>
           <button type="button" className="button secondary" onClick={refresh}>Refresh</button>
         </div>
         {section === 'requests' ? (
           <Requests selectedId={requestId} select={setRequestId} version={version} workspace={workspace}
             openApproval={openApproval} newRequest={() => onNavigate('new-request')} />
-        ) : section === 'meetups' ? <>
-          <ReadResult read={workspace} loading="Loading your deals…">
-            {data => data.deals.length ? <div className="card-grid">
-              {data.deals.map(item => <button
-                type="button" className="button secondary" key={item.id}
-                aria-pressed={item.id === activeDeal} onClick={() => setDealId(item.id)}
-              >{item.itemTitle} · {money(item.amountMinor, item.currency)}</button>)}
-            </div> : <p className="muted">Approve an offer to arrange a meetup for that purchase.</p>}
-          </ReadResult>
-          {activeDeal && <MeetupPanel key={activeDeal} id={activeDeal} userId={identity.userId} version={version}
-            refresh={refresh} keepSelected={setDealId} />}
-        </> : <>
+        ) : <>
           <ReadResult read={workspace} loading="Loading your approvals…">
             {data => !data.approvals.length && !activeApproval ? (
               <p className="muted">No offers to approve yet. When an offer is ready, review its price and conditions here.</p>
@@ -656,7 +663,7 @@ export function BuyerWorkspace({ section, onNavigate }: {
             </div> : null}
           </ReadResult>
           {activeApproval && (uuid.test(activeApproval) ? <ApprovalPanel key={activeApproval} id={activeApproval}
-            userId={identity.userId} version={version} refresh={refresh} openDeal={openDeal}
+            userId={identity.userId} version={version} refresh={refresh}
             keepSelected={overview ? setOverviewId : setApprovalId} /> : <p className="error" role="alert">Invalid approval link.</p>)}
           {overview && snapshot && snapshot.approvals.length > 1 && (
             <button type="button" className="button secondary" onClick={() => onNavigate('approvals')}>View all approvals</button>

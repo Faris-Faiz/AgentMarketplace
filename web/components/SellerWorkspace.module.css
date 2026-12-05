@@ -33,7 +33,3 @@
 .listingStatus {
   text-transform: capitalize;
 }
-
-.slotId {
-  overflow-wrap: anywhere;
-}

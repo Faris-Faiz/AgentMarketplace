@@ -37,6 +37,10 @@ Run one API service on a host with a persistent local volume. The default databa
 
 Use `npm start` for ordinary starts and restarts. The server applies pending migrations. Use `npm run db:seed` when you need local demo accounts. To preserve an existing PostgreSQL marketplace, follow the [one-time import instructions](db/IMPORT.md) before starting the new service.
 
+## Phone approval
+
+Set the six `TWILIO_*` values and `VOICE_PUBLIC_ORIGIN` (a public HTTPS URL that forwards to this API, such as an ngrok tunnel) and the platform calls the buyer when an approval is requested. The app shows a six-digit code; the buyer enters it on the keypad, hears the exact item, price and conditions, and says yes or presses 1 to approve, or says no or presses 2 to decline. Anything unclear leaves the approval pending for the app. The decision uses the same rules as an app decision and the audit trail records it as made by phone. `VOICE_AUTO_CALL=false` limits calls to the "Call me to approve" button. Twilio posts to `/voice/:id/...` with a signature the platform verifies. The number called is `TWILIO_TO_NUMBER` for every buyer until phone enrollment exists.
+
 ## Integration
 
 - Human calls use `Cookie: marketplace_session=<sessionToken>` in a browser or `Authorization: Session <sessionToken>` for local clients. Use a same-origin frontend proxy and set the demo session cookie on that origin when connecting a browser. `GET /v1/me` returns the session identity. `GET /v1/agents` returns its owned agent.

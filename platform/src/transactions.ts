@@ -121,6 +121,43 @@ function releaseInactive(c: DbClient, listingId: string) {
   ) current WHERE old.id = current.id AND current.status <> 'pending'`, [listingId])
 }
 
+// Shared by the app and the phone call. `via` is recorded in the audit trail so a call decision stays distinguishable.
+export async function decideApproval(c: DbClient, dispatchBuyer: string | undefined, buyerId: string, id: string,
+  input: { decision: 'yes' | 'no'; offerRevision: number }, via: 'app' | 'phone') {
+  const current = approvalById(c, id, buyerId)
+  if (current.offerRevision !== input.offerRevision) conflict('Decision revision differs from approval')
+  const yes = input.decision === 'yes'
+  const outcome = yes ? 'approved' : 'declined'
+  if (current.status === outcome) return current
+  if (current.status === 'expired') expired()
+  if (current.status !== 'pending') conflict('Approval has changed or already has a decision')
+  const n = negotiationContext(c, current.negotiationId, { userId: buyerId, role: 'buyer', kind: 'user' })
+  if (yes) checkRequest(n)
+  if (yes && current.amountMinor > n.budget_minor) conflict('Offer exceeds your current budget')
+  const decided = await c.query(`UPDATE approvals AS a SET status = $2, decided_at = ${now}, decision_source = 'app'
+    FROM offers o WHERE a.id = $1 AND a.status = 'pending' AND o.id = a.offer_id
+    AND o.expires_at > ${now} RETURNING id`, [id, outcome])
+  if (!decided.rowCount) expired()
+  if (yes) {
+    const { rows: [deal] } = c.query<{ id: string }>(`INSERT INTO deals (buyer_id, seller_id, listing_id, offer_id, approval_id)
+      VALUES ($1, $2, $3, $4, $5) RETURNING id`, [n.buyer_id, n.seller_id, n.listing_id, current.offerId, id])
+    queueBuyerJob(c, dispatchBuyer, buyerId, { type: 'deal.approved', dealId: deal.id })
+    await c.query("UPDATE buyer_requests SET status = 'closed', revision = revision + 1 WHERE id = $1", [n.buyer_request_id])
+    await c.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (
+      SELECT o.id FROM offers o JOIN negotiations other ON other.id = o.negotiation_id
+      WHERE other.buyer_request_id = $1 AND other.id <> $2)`, [n.buyer_request_id, n.id])
+    await c.query(`INSERT INTO negotiation_events (negotiation_id, actor, kind, body)
+      SELECT id, 'system', 'closed', json_object('reason', 'Buyer approved another seller’s offer.')
+      FROM negotiations WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
+    await c.query(`UPDATE negotiations SET status = 'closed', revision = revision + 1, close_reason = 'buyer_request_closed'
+      WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
+    await c.query("UPDATE listings SET status = 'sold', revision = revision + 1 WHERE id = $1", [n.listing_id])
+  }
+  await c.query('UPDATE negotiations SET status = $2, revision = revision + 1 WHERE id = $1', [n.id, yes ? 'agreed' : 'closed'])
+  logEvent(c, n.id, 'buyer', 'decision', { approvalId: id, decision: input.decision, amountMinor: current.amountMinor, via })
+  return approvalById(c, id, buyerId)
+}
+
 export function registerTransactions(app: App, dispatchBuyer?: string) {
   app.get('/v1/workspace', { schema: {
     security: [{ sessionCookie: [] }, { sessionHeader: [] }],
@@ -338,41 +375,7 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
   } }, async req => {
     const who = actor(req)
     if (who.kind !== 'user' || who.role !== 'buyer') fail(403, 'FORBIDDEN', 'Signed-in buyer required')
-    const id = req.params.id
-    return tx(async c => {
-      const current = approvalById(c, id, who.userId)
-      if (current.offerRevision !== req.body.offerRevision) conflict('Decision revision differs from approval')
-      const yes = req.body.decision === 'yes'
-      const outcome = yes ? 'approved' : 'declined'
-      if (current.status === outcome) return current
-      if (current.status === 'expired') expired()
-      if (current.status !== 'pending') conflict('Approval has changed or already has a decision')
-      const n = negotiationContext(c, current.negotiationId, who)
-      if (yes) checkRequest(n)
-      if (yes && current.amountMinor > n.budget_minor) conflict('Offer exceeds your current budget')
-      const decided = await c.query(`UPDATE approvals AS a SET status = $2, decided_at = ${now}, decision_source = 'app'
-        FROM offers o WHERE a.id = $1 AND a.status = 'pending' AND o.id = a.offer_id
-        AND o.expires_at > ${now} RETURNING id`, [id, outcome])
-      if (!decided.rowCount) expired()
-      if (yes) {
-        const { rows: [deal] } = c.query<{ id: string }>(`INSERT INTO deals (buyer_id, seller_id, listing_id, offer_id, approval_id)
-          VALUES ($1, $2, $3, $4, $5) RETURNING id`, [n.buyer_id, n.seller_id, n.listing_id, current.offerId, id])
-        queueBuyerJob(c, dispatchBuyer, who.userId, { type: 'deal.approved', dealId: deal.id })
-        await c.query("UPDATE buyer_requests SET status = 'closed', revision = revision + 1 WHERE id = $1", [n.buyer_request_id])
-        await c.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (
-          SELECT o.id FROM offers o JOIN negotiations other ON other.id = o.negotiation_id
-          WHERE other.buyer_request_id = $1 AND other.id <> $2)`, [n.buyer_request_id, n.id])
-        await c.query(`INSERT INTO negotiation_events (negotiation_id, actor, kind, body)
-          SELECT id, 'system', 'closed', json_object('reason', 'Buyer approved another seller’s offer.')
-          FROM negotiations WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
-        await c.query(`UPDATE negotiations SET status = 'closed', revision = revision + 1, close_reason = 'buyer_request_closed'
-          WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
-        await c.query("UPDATE listings SET status = 'sold', revision = revision + 1 WHERE id = $1", [n.listing_id])
-      }
-      await c.query('UPDATE negotiations SET status = $2, revision = revision + 1 WHERE id = $1', [n.id, yes ? 'agreed' : 'closed'])
-      logEvent(c, n.id, 'buyer', 'decision', { approvalId: id, decision: req.body.decision, amountMinor: current.amountMinor })
-      return approvalById(c, id, who.userId)
-    })
+    return tx(c => decideApproval(c, dispatchBuyer, who.userId, req.params.id, req.body, 'app'))
   })
 
   app.get('/v1/deals/:id', { schema: { params, response: { 200: deal } } }, async req => {

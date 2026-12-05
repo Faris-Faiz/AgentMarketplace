@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../lib/api'
+import { NegotiationPanel } from './AgentPod'
 import styles from './BuyerChat.module.css'
 
 type Message = { role: 'user' | 'agent'; text: string }
@@ -23,6 +24,26 @@ type Payment = { enabled: boolean; status: 'unpaid' | 'pending' | 'paid' }
 const greeting: Message = {
   role: 'agent',
   text: 'Hi! Tell me what you’d like to buy. I’ll check the details with you first, then my negotiating agent goes to work and brings you the best offer to approve.',
+}
+const avatars = [
+  { bg: '#f6e4fb', accent: '#b52fd1', ears: '#f9c9de', face: '#fff' },
+  { bg: '#fde1e1', accent: '#e0364a', ears: '#e8692c', face: '#fff' },
+  { bg: '#e0eefd', accent: '#2f76d1', ears: '#8aa4c8', face: '#fff' },
+  { bg: '#e2f6e6', accent: '#2fa653', ears: '#9bcf7a', face: '#fff' },
+]
+function AgentAvatar({ seed }: { seed: string }) {
+  const index = Array.from(seed).reduce((sum, char) => sum + char.charCodeAt(0), 0) % avatars.length
+  const { bg, accent, ears, face } = avatars[index]
+  return <svg className={styles.avatar} viewBox="0 0 72 72" aria-hidden="true">
+    <circle cx="36" cy="36" r="36" fill={bg} />
+    <ellipse cx="26" cy="20" rx="5" ry="11" fill={ears} /><ellipse cx="46" cy="20" rx="5" ry="11" fill={ears} />
+    <circle cx="36" cy="40" r="21" fill={face} stroke="#dfe6f3" strokeWidth="3" />
+    <circle cx="28" cy="38" r="2.6" fill="#25233d" /><circle cx="44" cy="38" r="2.6" fill="#25233d" />
+    <circle cx="24" cy="45" r="3" fill="#f7b3c4" /><circle cx="48" cy="45" r="3" fill="#f7b3c4" />
+    <ellipse cx="36" cy="44" rx="2" ry="1.4" fill="#25233d" />
+    <path d="M17 62q19 10 38 0" stroke={accent} strokeWidth="4" fill="none" strokeLinecap="round" />
+    <circle cx="14" cy="50" r="3.5" fill={accent} /><circle cx="58" cy="50" r="3.5" fill={accent} />
+  </svg>
 }
 const myr = new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' })
 const key = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('')
@@ -71,14 +92,13 @@ function Timeline({ steps }: { steps: { label: string; detail?: string; state: '
   </ol>
 }
 
-function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMeetup, refresh, openPod }: {
+function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMeetup, refresh }: {
   threadId: string
   onChanged: () => void
   renderOffer: (approvalId: string) => ReactNode
   renderPayment: (dealId: string) => ReactNode
   renderMeetup: (dealId: string) => ReactNode
   refresh: () => void
-  openPod: () => void
 }) {
   const [thread, setThread] = useState<FullThread | null>(null)
   const [draft, setDraft] = useState('')
@@ -93,6 +113,18 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
   useEffect(() => { reload().catch(err => setError(err instanceof Error ? err.message : 'Could not load this chat.')) }, [reload])
   const saved = { messages: [greeting, ...(thread?.messages ?? [])], brief: thread?.brief ?? null, requestId: thread?.requestId ?? null }
   const progress = useProgress(saved.requestId)
+  const [request, setRequest] = useState<{ revision: number; status: string } | null>(null)
+  const loadRequest = useCallback(async () => {
+    if (!saved.requestId) return
+    setRequest(await api<{ revision: number; status: string }>(`/v1/buyer-requests/${saved.requestId}`).catch(() => null))
+  }, [saved.requestId])
+  useEffect(() => {
+    void loadRequest()
+    const timer = setInterval(loadRequest, 6000)
+    return () => clearInterval(timer)
+  }, [loadRequest])
+  // The buyer can steer the agent for as long as the request is still being worked on.
+  const steerable = !saved.requestId || request?.status === 'active'
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
 
@@ -148,6 +180,27 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
     }
   }
 
+  async function confirmUpdate() {
+    if (!thread?.brief || !saved.requestId || !request || busy) return
+    setBusy('sending')
+    setError('')
+    try {
+      const { query, budgetMinor, location, attributes } = thread.brief
+      await write(`/v1/buyer-requests/${saved.requestId}`, 'PATCH', { expectedRevision: request.revision, query, budgetMinor, location, attributes })
+      await write(`/v1/chats/${threadId}`, 'PATCH', { brief: null })
+      await write(`/v1/chats/${threadId}/messages`, 'POST', {
+        role: 'agent', text: 'Updated — I’ve restarted the search with your changes. Any earlier offer is cancelled, and I’ll bring you a new one to approve.',
+      })
+      await reload()
+      await loadRequest()
+      refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update your request.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const steps = !saved.requestId ? [] : (() => {
     const found = matches > 0 || approvals.length > 0
     const decided = !!live && live.status !== 'pending'
@@ -185,11 +238,27 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
         </div>
       </article>}
 
+      {saved.brief && saved.requestId && steerable && <article className={`card ${styles.brief}`}>
+        <h3>Update what my agent is doing</h3>
+        <dl>
+          <dt>Item</dt><dd>{saved.brief.query}</dd>
+          <dt>Maximum budget</dt><dd>{myr.format(saved.brief.budgetMinor / 100)}</dd>
+          <dt>Location</dt><dd>{saved.brief.location ?? 'Anywhere'}</dd>
+          {Object.entries(saved.brief.attributes).map(([name, value]) => <div key={name}><dt>Must be {name}</dt><dd>{value}</dd></div>)}
+        </dl>
+        <div className={styles.actions}>
+          <button type="button" className="button" disabled={busy !== null || !request} onClick={confirmUpdate}>
+            {busy === 'sending' ? 'Updating…' : 'Update my agent'}
+          </button>
+          <span className="muted">This restarts the negotiations and cancels any offer waiting for you.</span>
+        </div>
+      </article>}
+
       {saved.requestId && <article className={`card ${styles.progress}`}>
         <h3>Your agent is on it</h3>
         <Timeline steps={steps} />
-        <button type="button" className="button secondary" onClick={openPod}>Watch my agents negotiate</button>
       </article>}
+      {saved.requestId && <NegotiationPanel requestId={saved.requestId} />}
       {live && <div className={styles.embed}>{renderOffer(live.id)}</div>}
       {deal && live?.status === 'approved' && <div className={styles.embed}>
         <p className={styles.bubble + ' ' + styles.agent}>{deal.meetupId ? 'All set — here’s your meetup.' : mustPay ? 'Approved! Next, pay securely, then we’ll pick a meetup.' : 'Approved! Pick a time and place to meet.'}</p>
@@ -200,10 +269,10 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
     </div>
 
     {error && <p className="error" role="alert">{error}</p>}
-    {!saved.requestId && <form className={styles.composer} onSubmit={send}>
+    {steerable && <form className={styles.composer} onSubmit={send}>
       <label className="visually-hidden" htmlFor="chat-input">Message your agent</label>
       <textarea id="chat-input" ref={input} rows={2} value={draft} maxLength={1000} disabled={busy !== null}
-        placeholder="e.g. I’m looking for a used desk lamp under RM150"
+        placeholder={saved.requestId ? 'Steer your agent, e.g. “raise my budget to RM9000” or “it must have 32GB RAM”' : 'e.g. I’m looking for a used desk lamp under RM150'}
         onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send() } }} />
       <button className="button" disabled={busy !== null || !draft.trim()}>Send</button>
@@ -217,7 +286,6 @@ export function BuyerChat({ userId, ...rest }: {
   renderPayment: (dealId: string) => ReactNode
   renderMeetup: (dealId: string) => ReactNode
   refresh: () => void
-  openPod: () => void
 }) {
   const pointer = `buyer-chat-active:${userId}`
   const [threads, setThreads] = useState<Thread[] | null>(null)
@@ -269,18 +337,23 @@ export function BuyerChat({ userId, ...rest }: {
 
   if (!threads || !activeId) return error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading your chats…</p>
   return <div className={styles.layout}>
-    <aside className={styles.threads} aria-label="Your chats">
-      <button type="button" className="button" onClick={create}>＋ New chat</button>
+    <aside className={styles.threads} aria-label="Your agents">
       <ul>
         {threads.map(thread => <li key={thread.id}>
           <button type="button" className={styles.threadButton} aria-current={thread.id === activeId ? 'true' : undefined}
             onClick={() => { setActiveId(thread.id); localStorage.setItem(pointer, thread.id) }}>
+            <AgentAvatar seed={thread.id} />
             <strong>{thread.title}</strong>
-            <small>{thread.requestId ? 'Agents working' : thread.hasBrief ? 'Awaiting your go-ahead' : 'Gathering details'}</small>
+            <span className={styles.status} data-working={thread.requestId ? 'true' : undefined}
+              title={thread.requestId ? 'Agents working' : thread.hasBrief ? 'Awaiting your go-ahead' : 'Gathering details'}
+              role="img" aria-label={thread.requestId ? 'Agents working' : thread.hasBrief ? 'Awaiting your go-ahead' : 'Gathering details'} />
           </button>
-          <button type="button" className={styles.remove} aria-label={`Delete chat ${thread.title}`} onClick={() => remove(thread)}>✕</button>
+          <button type="button" className={styles.remove} aria-label={`Delete agent ${thread.title}`} onClick={() => remove(thread)}>✕</button>
         </li>)}
       </ul>
+      <button type="button" className={styles.newAgent} onClick={create}>
+        <span aria-hidden="true">+</span>New agent
+      </button>
       {error && <p className="error" role="alert">{error}</p>}
     </aside>
     <ChatThread key={activeId} threadId={activeId} onChanged={changed} {...rest} />

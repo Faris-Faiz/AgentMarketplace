@@ -110,37 +110,26 @@ function renderEvent(event: AuditEvent) {
   }
 }
 
-export function AgentPod() {
-  const requests = usePoll<{ items: Request[] }>('/v1/buyer-requests', 6000)
-  const [picked, setPicked] = useState<string | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+export function NegotiationPanel({ requestId }: { requestId: string }) {
+  // undefined = follow the first negotiation; null = the buyer closed it.
+  const [picked, setPicked] = useState<string | null | undefined>(undefined)
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
 
-  const chats = usePoll<{ items: { requestId: string | null }[] }>('/v1/chats', 10000)
-  const saved = chats?.items.find(chat => chat.requestId)?.requestId ?? null
-  const items = requests?.items ?? []
-  const request = items.find(item => item.id === picked) ?? items.find(item => item.id === saved) ?? items[0]
-  const negotiations = usePoll<{ items: Negotiation[] }>(request ? `/v1/buyer-requests/${request.id}/negotiations` : null, 3000)
-  const matches = usePoll<{ items: unknown[] }>(request ? `/v1/buyer-requests/${request.id}/matches` : null, 6000)
+  const requests = usePoll<{ items: Request[] }>('/v1/buyer-requests', 6000)
+  const request = requests?.items.find(item => item.id === requestId)
+  const negotiations = usePoll<{ items: Negotiation[] }>(`/v1/buyer-requests/${requestId}/negotiations`, 3000)
+  const matches = usePoll<{ items: unknown[] }>(`/v1/buyer-requests/${requestId}/matches`, 6000)
   const agents = negotiations?.items ?? []
+  const openId = picked === undefined ? (agents.find(item => item.status === 'open') ?? agents[0])?.id ?? null : picked
+  const setOpenId = setPicked
   const open = agents.find(item => item.id === openId)
   const live = agents.filter(item => item.status === 'open').length
   const best = agents.flatMap(item => item.latestOffer?.actor === 'seller' ? [item.latestOffer.amountMinor] : []).sort((a, b) => a - b)[0]
 
-  if (!requests) return <p className="muted">Loading your agents…</p>
-  if (!request) return <section className="panel"><p className="muted">No agents are working yet. Tell your agent what you want in the Chat tab and they’ll appear here.</p></section>
+  if (!request) return <p className="muted">Loading your agents…</p>
 
-  return <section className={`panel ${styles.pod}`}>
-    <div className={styles.heading}>
-      <h2 className="section-title">Agent pod</h2>
-      {items.length > 1 && <label className={styles.picker}>Request
-        <select value={request.id} onChange={event => { setPicked(event.target.value); setOpenId(null) }}>
-          {items.map(item => <option key={item.id} value={item.id}>{item.query} · up to {myr(item.budgetMinor)}</option>)}
-        </select>
-      </label>}
-    </div>
-
+  return <section className={styles.pod} aria-label="Negotiations for this request">
     <article className={`card ${styles.lead}`}>
       <span className={styles.avatar} aria-hidden="true">◎</span>
       <div>

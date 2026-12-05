@@ -79,7 +79,7 @@ export function useDesk(live: boolean, refresh: number): Desk {
   const states = [agents, inventory, workspace, conversations]
   return {
     agent: agents.data?.items.find(item => item.role === 'seller'),
-    listings: inventory.data ?? [],
+    listings: (inventory.data ?? []).filter(item => item.status !== 'archived'),
     deals: workspace.data?.deals ?? [],
     conversations: conversations.data?.items ?? [],
     loading: states.some(state => state.loading && !state.data),

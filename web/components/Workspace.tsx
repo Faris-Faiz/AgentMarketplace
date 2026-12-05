@@ -13,9 +13,7 @@ type Identity = {
 const sections = {
   buyer: [
     ['overview', 'Chat', '✎'],
-    ['pod', 'Agent pod', '◉'],
     ['requests', 'Requests', '◫'],
-    ['meetups', 'Meetups', '◷'],
   ],
   seller: [
     ['overview', 'Dashboard', '⌂'],
@@ -23,7 +21,6 @@ const sections = {
     ['conversations', 'Negotiations', '◉'],
     ['inventory', 'Inventory', '▤'],
     ['logistics', 'Logistics', '⇄'],
-    ['slots', 'Availability', '◷'],
     ['inbox', 'Inbox', '✉'],
   ],
 } as const

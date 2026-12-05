@@ -15,7 +15,7 @@ function when(instant: string, timeZone: string) {
   return new Intl.DateTimeFormat('en-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(instant))
 }
 
-function Handover({ deal, buyer, onNavigate }: { deal: Deal; buyer: string | undefined; onNavigate: (section: string) => void }) {
+function Handover({ deal, buyer }: { deal: Deal; buyer: string | undefined }) {
   const meetup = useSellerRead<Meetup>(deal.meetupId ? `/v1/meetups/${deal.meetupId}` : null, 0)
   return <article className={styles.handover}>
     <div>
@@ -33,8 +33,7 @@ function Handover({ deal, buyer, onNavigate }: { deal: Deal; buyer: string | und
       {deal.meetupId
         ? <><Chip tone="green">Handover booked</Chip>
           <a className="button secondary" href={apiUrl(`/v1/meetups/${deal.meetupId}/calendar.ics`)}>Add to calendar</a></>
-        : <><Chip tone="orange">Needs a meetup</Chip>
-          <button type="button" className="button secondary" onClick={() => onNavigate('slots')}>Offer slots</button></>}
+        : <><Chip tone="orange">Needs a meetup</Chip></>}
     </div>
   </article>
 }
@@ -50,7 +49,6 @@ export function Logistics({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
   return <>
     <div className={styles.pageHead}>
       <div><h2>Orders &amp; logistics</h2><p>Every agreed deal through to a booked handover.</p></div>
-      <button type="button" className="button secondary" onClick={() => onNavigate('slots')}>Manage availability</button>
     </div>
     <div className={styles.steps}>
       <Tile label="Deals agreed" value={desk.deals.length} note="Buyer approved the exact terms" />
@@ -62,7 +60,7 @@ export function Logistics({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
       <div className={styles.panelHead}><h3 id="handovers">Handovers</h3></div>
       {ordered.length === 0 ? <p className={styles.empty}>No agreed deals yet. When a buyer approves terms, the handover appears here.</p>
         : <div className={styles.handovers}>{ordered.map(deal =>
-          <Handover key={deal.id} deal={deal} buyer={buyerFor.get(deal.id)} onNavigate={onNavigate} />)}</div>}
+          <Handover key={deal.id} deal={deal} buyer={buyerFor.get(deal.id)} />)}</div>}
     </section>
     {reorder.length > 0 && <section aria-labelledby="reorder" className={styles.panel}>
       <div className={styles.panelHead}><h3 id="reorder">Inbound stock to arrange</h3>
