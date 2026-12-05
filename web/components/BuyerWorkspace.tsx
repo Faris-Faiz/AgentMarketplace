@@ -198,7 +198,7 @@ function ApprovalPanel({ id, userId, version, refresh, openDeal, keepSelected }:
           <p className="status" role="status">{approvalStatus[approval.status]}</p>
           <dl className={styles.terms} aria-label="Exact offer terms">
             <dt>Purchase price</dt>
-            <dd>{money(approval.amountMinor, approval.currency)} ({approval.currency})</dd>
+            <dd className={styles.purchasePrice}>{money(approval.amountMinor, approval.currency)} ({approval.currency})</dd>
             <dt>Seller’s conditions</dt>
             <dd className={styles.conditions}>{approval.conditions || 'No additional conditions'}</dd>
             <dt>Offer revision</dt>
@@ -566,7 +566,7 @@ export function BuyerWorkspace({ section, onNavigate }: {
         </> : <>
           <ReadResult read={workspace} loading="Loading your approvals…">
             {data => !data.approvals.length && !activeApproval ? (
-              <p className="muted">No offers are awaiting your decision.</p>
+              <p className="muted">No offers to approve yet. When an offer is ready, review its price and conditions here.</p>
             ) : !overview && data.approvals.length > 0 ? <div className="card-grid">
               {data.approvals.map(item => <button
                 type="button" className="button secondary" key={item.id}

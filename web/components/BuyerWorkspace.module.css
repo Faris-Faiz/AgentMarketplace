@@ -81,3 +81,13 @@
   display: grid;
   gap: 0.5rem;
 }
+
+.purchasePrice {
+  font-size: 1.2rem;
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.terms dt {
+  color: var(--muted);
+}

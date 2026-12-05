@@ -28,6 +28,15 @@ const sections = {
   ],
 } as const
 
+function Brand() {
+  return (
+    <div className="brand">
+      <span className="brand-mark" aria-hidden="true" />
+      Orbit Market
+    </div>
+  )
+}
+
 function currentSection() {
   return (
     new URLSearchParams(window.location.search).get('section') || 'overview'
@@ -63,7 +72,7 @@ export function Workspace() {
     if (next !== 'approvals') url.searchParams.delete('approvalId')
     window.history.pushState(null, '', url)
     setSection(next)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [])
 
   async function login(event: React.FormEvent) {
@@ -105,42 +114,50 @@ export function Workspace() {
     )
   if (!identity)
     return (
-      <main className="session-wrap">
-        <section className="session-card">
-          <div className="brand-mark">✦</div>
-          <p className="eyebrow">ORBIT MARKET</p>
-          <h1>Welcome aboard.</h1>
-          <p className="muted">
-            Sign in to manage requests, listings, and meetups.
-          </p>
-          <form onSubmit={login}>
-            <label className="field">
-              Demo session token
+      <div className="entry">
+        <header className="masthead">
+          <Brand />
+          <a href="#trade-guide">How it works</a>
+        </header>
+        <main className="entry-grid">
+          <section className="entry-copy">
+            <h1>Agents negotiate.<br />You decide.</h1>
+            <p className="intro">Give your agent a buying brief or list something for sale. Review the final terms before a purchase goes ahead.</p>
+            <form className="session-form" onSubmit={login}>
+              <h2>Workspace sign-in</h2>
+              <label className="field" htmlFor="session-token">Demo session token</label>
               <input
+                id="session-token"
                 type="password"
+                aria-describedby="token-help"
                 autoComplete="off"
                 value={token}
                 onChange={(event) => setToken(event.target.value)}
-                placeholder="Paste your session token"
+                placeholder="Paste your buyer or seller token"
                 required
               />
-            </label>
-            <p className="hint">
-              Use the buyer or seller sessionToken from{' '}
-              <code>platform/.demo.json</code>.
-            </p>
-            {error && (
-              <p className="error" role="alert">
-                {error}
+              {error && <p className="error" role="alert">{error}</p>}
+              <button className="button" disabled={busy}>
+                {busy ? 'Checking…' : 'Enter workspace'}
+              </button>
+              <p className="hint" id="token-help">
+                Find your buyer or seller <code>sessionToken</code> in <code>platform/.demo.json</code>.
               </p>
-            )}
-            <button className="button" disabled={busy}>
-              {busy ? 'Checking…' : 'Enter workspace'}{' '}
-              <span aria-hidden="true">→</span>
-            </button>
-          </form>
-        </section>
-      </main>
+            </form>
+          </section>
+          <section className="trade-guide" id="trade-guide" aria-labelledby="trade-guide-title">
+            <img className="exchange-print" src="/market-handoff.webp" alt="Two hands exchanging an orange desk lamp." width="1200" height="800" />
+            <div className="guide-copy">
+              <h2 id="trade-guide-title">How a trade works</h2>
+              <ol>
+                <li>Set a budget or an asking price.</li>
+                <li>Review the negotiated offer.</li>
+                <li>Approve the terms and book a meetup.</li>
+              </ol>
+            </div>
+          </section>
+        </main>
+      </div>
     )
 
   const links = sections[identity.role]
@@ -149,13 +166,8 @@ export function Workspace() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand">
-          <span className="brand-mark">✦</span>
-          <span>
-            Orbit<span className="brand-light"> Market</span>
-          </span>
-        </div>
-        <p className="nav-label">YOUR WORKSPACE</p>
+        <Brand />
+        <p className="nav-label">{identity.role} workspace</p>
         <nav aria-label="Workspace">
           <ul>
             {links.map(([id, label, icon]) => (
@@ -192,15 +204,11 @@ export function Workspace() {
           {active === 'overview' && (
             <section className="hero">
               <div className="hero-copy">
-                <h1>
-                  Welcome aboard,
-                  <br />
-                  {identity.displayName}.
-                </h1>
+                <h1>{identity.role === 'buyer' ? 'Your buying desk' : 'Your selling desk'}</h1>
                 <p>
                   {identity.role === 'buyer'
-                    ? 'Create requests, review offers, and arrange meetups.'
-                    : 'Manage listings, availability, and meetups.'}
+                    ? 'Set your budget, review the exact offer, and choose where to meet.'
+                    : 'Set your asking price, publish listings, and share times to meet.'}
                 </p>
                 <button
                   className="button hero-button"
@@ -210,7 +218,7 @@ export function Workspace() {
                   {identity.role === 'buyer' ? 'New request' : 'New listing'}
                 </button>
               </div>
-              <img src="/space-crew.svg" alt="" className="hero-art" />
+              <img src="/market-handoff.webp" alt="" className="hero-art" width="1200" height="800" />
             </section>
           )}
           {error && (
