@@ -102,6 +102,15 @@ test('negotiation events are append-only, participant-scoped and recorded by the
   assert.equal((await send('GET', `/v1/negotiations/${id}/events`, seller.user)).json().items.length, 2)
   assert.equal((await send('GET', `/v1/negotiations/${id}/events`, outsider.user)).statusCode, 404)
   assert.equal((await send('GET', `/v1/buyer-requests/${request.id}/negotiations`, buyer.user)).json().items[0].eventCount, 2)
+  // The buyer's safety screening is for the buyer only: stored private, and hidden from the seller even if an old row is shared.
+  const screening = await send('POST', `/v1/negotiations/${id}/messages`, buyer.agent, { topic: 'guardrail', text: 'Blocked: unsafe' })
+  assert.equal(screening.statusCode, 201)
+  assert.equal(screening.json().private, true)
+  assert.ok((await send('GET', `/v1/negotiations/${id}/events`, buyer.user)).json().items.some((e: { body: { topic?: string } }) => e.body.topic === 'guardrail'))
+  assert.ok(!(await send('GET', `/v1/negotiations/${id}/events`, seller.user)).json().items.some((e: { body: { topic?: string } }) => e.body.topic === 'guardrail'))
+  db.query("INSERT INTO negotiation_events (negotiation_id, actor, kind, body, visible_to) VALUES ($1, 'buyer_agent', 'message', $2, 'both')",
+    [id, JSON.stringify({ topic: 'caution', text: 'legacy shared note' })])
+  assert.ok(!(await send('GET', `/v1/negotiations/${id}/events`, seller.user)).json().items.some((e: { body: { topic?: string } }) => e.body.topic === 'caution'))
   assert.throws(() => db.query("UPDATE negotiation_events SET actor = 'system'"), /append-only/)
   assert.throws(() => db.query('DELETE FROM negotiation_events'), /append-only/)
 })

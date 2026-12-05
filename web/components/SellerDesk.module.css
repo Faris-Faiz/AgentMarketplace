@@ -91,6 +91,12 @@
   .kpis > div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .split, .invGrid { grid-template-columns: 1fr; }
 }
+@media (max-width: 520px) {
+  .feed li { flex-wrap: wrap; gap: 6px 14px; }
+  .feed li > div:first-child { flex: 1 1 9rem; }
+  .catUnits { display: none; }
+  .cats li { grid-template-columns: 1fr auto; }
+}
 
 /* Chips */
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 99px; font-size: .8rem; font-weight: 700; white-space: nowrap; background: var(--ice); color: #163e6b; }
@@ -247,3 +253,19 @@
 .quietDanger { padding: 6px 10px; border: 0; border-radius: var(--radius-control); background: transparent; color: #a8362c; font: inherit; font-weight: 600; font-size: .88rem; cursor: pointer; }
 .quietDanger:hover:enabled { background: #fdecea; }
 .quietDanger:disabled { opacity: .5; cursor: default; }
+
+/* Phones and tablets: each product becomes a card instead of a sideways-scrolling table row. */
+@media (max-width: 1100px) {
+  .tableWrap { overflow: visible; background: none; border: 0; }
+  .table, .table tbody { display: block; min-width: 0; }
+  .table thead { display: none; }
+  .table tbody { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+  .table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding: 14px 16px; background: white; border: 1px solid var(--line); border-radius: var(--radius-card); }
+  .table td { display: block; padding: 0; border: 0; min-width: 0; }
+  .table td.titleCell { grid-column: 1 / -1; min-width: 0; }
+  .table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: .74rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .table .num { text-align: left; }
+  .table .stepper { justify-content: flex-start; }
+  .table .stockMeter { margin-left: 0; }
+  .table td.actionsCell { grid-column: 1 / -1; }
+}

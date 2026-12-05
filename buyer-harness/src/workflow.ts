@@ -256,7 +256,7 @@ export class Workflow {
       await steps.run(base + "/guardrail", async key => {
         try {
           await this.platform.post("/negotiations/" + negotiation.id + "/messages", {
-            topic: "guardrail", text: flagText({ verdict: "scam", reasons: blocked.reasons }, blocked.headline).slice(0, 1900),
+            topic: "guardrail", private: true, text: flagText({ verdict: "scam", reasons: blocked.reasons }, blocked.headline).slice(0, 1900),
           }, key, z.unknown());
         } catch { /* the close reason below still tells the story */ }
         return true;
@@ -294,7 +294,7 @@ export class Workflow {
     const caution = await steps.read<Trust>(base + "/caution");
     if (caution) await steps.run(base + "/caution-post", async key => {
       try {
-        await this.platform.post(path + "/messages", { topic: "caution", text: flagText(caution, headline("suspicious")).slice(0, 1900) }, key, z.unknown());
+        await this.platform.post(path + "/messages", { topic: "caution", private: true, text: flagText(caution, headline("suspicious")).slice(0, 1900) }, key, z.unknown());
       } catch { /* advisory only */ }
       return true;
     });
@@ -381,7 +381,7 @@ export class Workflow {
       }
       if (said.verdict === "suspicious") await steps.run(step + "/caution", async key => {
         try {
-          await this.platform.post(path + "/messages", { topic: "caution", text: flagText(said, headline("suspicious")).slice(0, 1900) }, key, z.unknown());
+          await this.platform.post(path + "/messages", { topic: "caution", private: true, text: flagText(said, headline("suspicious")).slice(0, 1900) }, key, z.unknown());
         } catch { /* advisory only */ }
         return true;
       });

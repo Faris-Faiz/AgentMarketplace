@@ -1,8 +1,9 @@
-.chat { display: grid; grid-template-rows: 1fr auto; gap: 12px; min-height: 60vh; }
-.thread { display: flex; flex-direction: column; gap: 12px; max-height: 68vh; overflow-y: auto; padding: 4px 4px 8px; }
+.chat { display: grid; grid-template-rows: minmax(0, 1fr); gap: 12px; min-height: 0; height: 100%; }
+.thread { display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 8px; }
 .bubble { margin: 0; padding: 10px 14px; border-radius: 16px; max-width: min(36rem, 88%); line-height: 1.45; white-space: pre-wrap; }
 .agent { background: var(--ice); color: var(--ink); border-bottom-left-radius: 4px; align-self: flex-start; }
 .user { background: var(--blue); color: white; border-bottom-right-radius: 4px; align-self: flex-end; }
+.threadInner { display: flex; flex-direction: column; gap: 12px; }
 .typing { opacity: .7; font-style: italic; }
 .brief h3, .progress h3 { margin: 0 0 8px; }
 .brief dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 12px; }

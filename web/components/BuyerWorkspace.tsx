@@ -485,7 +485,7 @@ export function BuyerWorkspace({ section, onNavigate }: {
 
       if (overview) {
         const others = snapshot?.approvals.filter(item => item.status === 'pending') ?? []
-        return <section className={`panel ${styles.section}`}>
+        return <section className={`panel ${styles.section} ${styles.fillSection}`}>
           <div className={styles.heading}>
             <h2 className="section-title">Chat with your agent</h2>
           </div>

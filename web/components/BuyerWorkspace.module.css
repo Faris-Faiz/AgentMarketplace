@@ -91,3 +91,7 @@
 .terms dt {
   color: var(--muted);
 }
+
+/* The chat screen fills the viewport: the heading and banner keep their size, the chat takes the rest. */
+.fillSection { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-bottom: 0; gap: 0.75rem; }
+.fillSection > :last-child { flex: 1; min-height: 0; }

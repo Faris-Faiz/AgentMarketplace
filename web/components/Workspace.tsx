@@ -132,10 +132,17 @@ export function Workspace() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     setCollapsed(localStorage.getItem('sidebar-collapsed') === '1')
   }, [])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
   const toggleSidebar = () => setCollapsed(value => {
     localStorage.setItem('sidebar-collapsed', value ? '0' : '1')
     return !value
@@ -260,13 +267,22 @@ export function Workspace() {
 
   const links = sections[identity.role]
   const active = links.some(([id]) => id === section) || secondary[identity.role].includes(section) ? section : 'overview'
+  // The buyer's chat is one fixed-height screen: only the conversation scrolls, the composer stays in view.
+  const fill = identity.role === 'buyer' && active === 'overview'
   const shell = (
-    <div className="app-shell">
-      <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`} id="sidebar">
+    <div className={`app-shell ${fill ? 'fill' : ''}`}>
+      <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${menuOpen ? 'open' : ''}`} id="sidebar">
         <div className="sidebar-head">
           <Brand />
+          <button className="menu-button" type="button" aria-expanded={menuOpen} aria-controls="sidebar-body"
+            onClick={() => setMenuOpen(open => !open)}>
+            <span className="menu-bars" aria-hidden="true" />
+            <span className="visually-hidden">{menuOpen ? 'Close menu' : 'Open menu'}</span>
+          </button>
         </div>
-        <div className="sidebar-body">
+        <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+        <div className="sidebar-body" id="sidebar-body"
+          onClickCapture={event => { if ((event.target as HTMLElement).closest('nav, ul')) setMenuOpen(false) }}>
         {identity.role === 'buyer' ? <ChatSidebar current={active === 'overview'} onOpen={() => navigate('overview')} /> : <>
         <p className="nav-label">{identity.role} workspace</p>
         <nav aria-label="Workspace">
@@ -308,7 +324,7 @@ export function Workspace() {
         </div>
         </div>
       </aside>
-      <main className="main">
+      <main className={`main ${fill ? 'fill' : ''}`}>
         <div className="main-inner">
           {error && (
             <p className="error" role="alert">

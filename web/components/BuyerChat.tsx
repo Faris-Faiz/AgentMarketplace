@@ -189,23 +189,49 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
   }, [loadRequests])
   // The buyer can steer the agent for as long as any request in the plan is still being worked on.
   const steerable = requestIds.length === 0 || requests.some(item => item.status === 'active')
-  const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   // Requests already created for the plan being confirmed, so a retry after a failure does not duplicate them.
   const created = useRef(new Map<number, string>())
 
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) },
-    [saved.messages.length, saved.brief, requestIds.length, busy])
-  // New agent messages scroll into view only while the buyer is already reading the bottom of the thread.
-  const follow = useCallback(() => {
-    const box = thread && end.current?.parentElement
-    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 240) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
-  }, [thread])
+  // The thread follows new content only while the buyer is at the bottom. Once they scroll up to read, it stays put.
+  // Only real input (wheel, touch, keys, scrollbar drag) counts as scrolling away: layout shifts as cards load must not.
+  const box = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const atBottom = useRef(true)
+  const dragging = useRef(false)
+  const recentInput = useRef<number | undefined>(undefined)
+  const userInput = useCallback(() => {
+    window.clearTimeout(recentInput.current)
+    recentInput.current = window.setTimeout(() => { recentInput.current = undefined }, 400)
+  }, [])
+  const onScroll = useCallback(() => {
+    const el = box.current
+    if (el && (dragging.current || recentInput.current !== undefined)) atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  }, [])
+  const toBottom = useCallback(() => {
+    const el = box.current
+    if (el && atBottom.current) el.scrollTop = el.scrollHeight
+  }, [])
+  useEffect(() => {
+    const stop = () => { dragging.current = false }
+    window.addEventListener('pointerup', stop)
+    return () => window.removeEventListener('pointerup', stop)
+  }, [])
+  useEffect(() => {
+    const el = inner.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(toBottom)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [toBottom])
+  useEffect(toBottom, [toBottom, saved.messages.length, saved.brief, requestIds.length, busy])
+  const follow = toBottom
 
   async function send(event?: FormEvent, preset?: string) {
     event?.preventDefault()
     const text = (preset ?? draft).trim()
     if (!text || busy || !thread) return
+    atBottom.current = true // sending a message always brings the reply into view
     setThread({ ...thread, brief: null, messages: [...thread.messages, { id: -1, role: 'user', text }] })
     setDraft('')
     setError('')
@@ -302,7 +328,9 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
   }
 
   return <section className={styles.chat} aria-label="Chat with your buying agent">
-    <div className={styles.thread} role="log" aria-live="polite">
+    <div className={styles.thread} role="log" aria-live="polite" ref={box} onScroll={onScroll}
+      onWheel={userInput} onTouchMove={userInput} onKeyDown={userInput} onPointerDown={() => { dragging.current = true }}>
+     <div className={styles.threadInner} ref={inner}>
       {saved.messages.map((message, index) => <p key={index} className={`${styles.bubble} ${styles[message.role]}`}>{message.text}</p>)}
       {steerable && busy === null && lastChoices.length > 0 && <div className={styles.choices} role="group" aria-label="Suggested replies">
         {lastChoices.map(choice => <button key={choice} type="button" className={styles.choice} onClick={() => void send(undefined, choice)}>{choice}</button>)}
@@ -325,7 +353,7 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
       {requests.map((request, index) => <RequestSection key={request.id} request={request}
         heading={requests.length > 1 ? `${index + 1}. ${request.query}` : null} onActivity={follow}
         renderOffer={renderOffer} renderPayment={renderPayment} renderMeetup={renderMeetup} />)}
-      <div ref={end} />
+     </div>
     </div>
 
     {error && <p className="error" role="alert">{error}</p>}

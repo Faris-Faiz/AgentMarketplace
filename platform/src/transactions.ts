@@ -412,16 +412,19 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
   } }, async (req, reply) => {
     const who = actor(req)
     onlyAgent(who)
+    // Reasoning stays on the poster's side; the other party only sees what was actually sent.
+    // The buyer's safety screening is never shown to the seller, whatever the agent asked for.
+    const screening = who.role === 'buyer' && (req.body.topic === 'guardrail' || req.body.topic === 'caution')
+    const keepPrivate = !!req.body.private || screening
     const row = await tx(async c => {
       const n = negotiationContext(c, req.params.id, who)
-      // Reasoning stays on the poster's side; the other party only sees what was actually sent.
       logEvent(c, n.id, who.role === 'buyer' ? 'buyer_agent' : 'seller_agent', 'message',
         { topic: req.body.topic, text: req.body.text, ...(req.body.peer ? { reply: req.body.peer } : {}) },
-        req.body.private ? who.role : 'both')
+        keepPrivate ? who.role : 'both')
       return c.query<{ id: number; at: string; actor: string; kind: string; body: string }>(
         'SELECT id, at, actor, kind, body FROM negotiation_events WHERE id = last_insert_rowid()').rows[0]
     })
-    return reply.code(201).send({ ...row, private: !!req.body.private, body: JSON.parse(row.body) } as never)
+    return reply.code(201).send({ ...row, private: keepPrivate, body: JSON.parse(row.body) } as never)
   })
 
   app.get('/v1/negotiations/:id/events', { schema: {
@@ -434,7 +437,9 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
     if (!n) missing()
     const { rows } = await db.query<{ id: number; at: string; actor: string; kind: string; body: string; private: number }>(
       `SELECT id, at, actor, kind, body, visible_to <> 'both' AS private FROM negotiation_events
-       WHERE negotiation_id = $1 AND id > $2 AND visible_to IN ('both', $3) ORDER BY id LIMIT 500`,
+       WHERE negotiation_id = $1 AND id > $2 AND visible_to IN ('both', $3)
+         AND NOT ($3 = 'seller' AND actor = 'buyer_agent' AND kind = 'message'
+                  AND json_extract(body, '$.topic') IN ('guardrail', 'caution')) ORDER BY id LIMIT 500`,
       [req.params.id, req.query.after, who.role])
     return { negotiation: n, items: rows.map(row => ({ ...row, private: !!row.private, body: JSON.parse(row.body) })) as never }
   })
