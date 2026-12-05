@@ -1,6 +1,7 @@
+import { queueBuyerJob } from './dispatch.ts'
 import { z } from 'zod'
 import { actor, db, fail, tx } from './shared.ts'
-import type { App } from './shared.ts'
+import type { App, DbClient } from './shared.ts'
 
 const uuid = z.uuid()
 const money = z.int().positive().max(2_147_483_647)
@@ -22,7 +23,7 @@ const listingDetails = z.object({
   askingMinor: money,
 })
 export const listing = listingDetails.extend({
-  id: uuid, sellerId: uuid, currency, revision,
+  id: uuid, sellerId: uuid, sellerAgentId: uuid.nullable(), currency, revision,
   status: z.enum(['draft', 'published', 'sold', 'archived']),
 })
 const privateListing = listing.extend({ floorMinor: money })
@@ -38,7 +39,9 @@ const buyerCriteria = z.object({
   location: shortText.nullable(),
   attributes,
 })
-const buyerRequest = buyerCriteria.extend({ id: uuid, buyerId: uuid })
+const buyerRequest = buyerCriteria.extend({
+  id: uuid, buyerId: uuid, revision, status: z.enum(['active', 'canceled', 'closed']),
+})
 
 const slotDetails = z.object({
   venue: shortText,
@@ -49,11 +52,13 @@ const slotDetails = z.object({
 const slot = slotDetails.extend({ id: uuid, sellerId: uuid })
 const agentRecord = z.object({ id: uuid, name: shortText, role: z.enum(['buyer', 'seller']) })
 
-const listingColumns = `id, seller_id AS "sellerId", title, description, category, location, attributes,
+const listingColumns = `id, seller_id AS "sellerId",
+  (SELECT id FROM agents WHERE user_id = listings.seller_id) AS "sellerAgentId",
+  title, description, category, location, attributes,
   asking_minor AS "askingMinor", 'MYR' AS currency, status, revision`
 const privateColumns = `${listingColumns}, floor_minor AS "floorMinor"`
 const requestColumns = `id, buyer_id AS "buyerId", query, budget_minor AS "budgetMinor",
-  'MYR' AS currency, location, attributes`
+  'MYR' AS currency, location, attributes, revision, status`
 const slotColumns = `id, seller_id AS "sellerId", venue, starts_at AS "startsAt", ends_at AS "endsAt",
   time_zone AS "timeZone"`
 type Stored<T> = Omit<T, 'attributes'> & { attributes: string }
@@ -78,7 +83,7 @@ function requireOwner(rowCount: number | null, code: string, message: string) {
   if (!rowCount) fail(404, code, message)
 }
 
-export function registerCatalog(app: App) {
+export function registerCatalog(app: App, dispatchBuyer?: string) {
   app.get('/v1/me', {
     schema: { response: { 200: z.object({ userId: uuid, role: agentRecord.shape.role, displayName: shortText }) } },
   }, async request => {
@@ -211,6 +216,7 @@ export function registerCatalog(app: App) {
       const { rows: [row] } = await client.query<Stored<z.infer<typeof buyerRequest>>>(`INSERT INTO buyer_requests
         (buyer_id, query, budget_minor, location, attributes) VALUES ($1, $2, $3, $4, $5) RETURNING ${requestColumns}`,
       [buyerId, body.query, body.budgetMinor, body.location, JSON.stringify(body.attributes ?? {})])
+      queueBuyerJob(client, dispatchBuyer, buyerId, { type: 'buyer.requested', requestId: row.id, revision: row.revision })
       return decodeAttributes(row)
     })
     return reply.code(201).send(created)
@@ -224,9 +230,9 @@ export function registerCatalog(app: App) {
     return paginate(rows.map(decodeAttributes), limit)
   })
 
-  async function getBuyerRequest(id: string, identity: ReturnType<typeof actor>) {
+  async function getBuyerRequest(id: string, identity: ReturnType<typeof actor>, client: DbClient = db) {
     if (identity.role !== 'buyer') fail(403, 'FORBIDDEN', 'This operation requires buyer authorization.')
-    const { rows: [row], rowCount } = await db.query<Stored<z.infer<typeof buyerRequest>>>(`SELECT ${requestColumns}
+    const { rows: [row], rowCount } = await client.query<Stored<z.infer<typeof buyerRequest>>>(`SELECT ${requestColumns}
       FROM buyer_requests WHERE id = $1 AND buyer_id = $2`, [id, identity.userId])
     requireOwner(rowCount, 'BUYER_REQUEST_NOT_FOUND', 'Buyer request not found.')
     return decodeAttributes(row)
@@ -235,21 +241,51 @@ export function registerCatalog(app: App) {
   app.get('/v1/buyer-requests/:id', { schema: { params: requestParams, response: { 200: buyerRequest } } },
     async request => getBuyerRequest(request.params.id, actor(request)))
 
+  app.patch('/v1/buyer-requests/:id', {
+    schema: {
+      params: requestParams,
+      body: buyerCriteria.partial().extend({ expectedRevision: revision, status: z.literal('canceled').optional() }).strict(),
+      response: { 200: buyerRequest },
+    },
+  }, async request => {
+    const identity = actor(request)
+    human(identity, 'buyer')
+    return tx(async client => {
+      const old = await getBuyerRequest(request.params.id, identity, client)
+      const { expectedRevision, ...updates } = request.body
+      if (old.status !== 'active' || old.revision !== expectedRevision) {
+        fail(409, 'BUYER_REQUEST_CONFLICT', 'Buyer request state or revision changed.')
+      }
+      if (!Object.keys(updates).length) return old
+      const next = { ...old, ...updates }
+      const { rows: [row] } = await client.query<Stored<z.infer<typeof buyerRequest>>>(`UPDATE buyer_requests
+        SET query = $2, budget_minor = $3, location = $4, attributes = $5, status = $6, revision = revision + 1
+        WHERE id = $1 RETURNING ${requestColumns}`,
+      [old.id, next.query, next.budgetMinor, next.location, JSON.stringify(next.attributes), next.status])
+      await client.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (
+        SELECT o.id FROM offers o JOIN negotiations n ON n.id = o.negotiation_id WHERE n.buyer_request_id = $1)`, [old.id])
+      await client.query(`UPDATE negotiations SET status = 'closed', revision = revision + 1, close_reason = 'buyer_request_changed'
+        WHERE buyer_request_id = $1 AND status = 'open'`, [old.id])
+      if (row.status === 'active') {
+        queueBuyerJob(client, dispatchBuyer, identity.userId, { type: 'buyer.requested', requestId: row.id, revision: row.revision })
+      }
+      return decodeAttributes(row)
+    })
+  })
+
   app.get('/v1/buyer-requests/:id/matches', {
     schema: { params: requestParams, querystring: page, response: { 200: withPage(listing) } },
   }, async request => {
     const criteria = await getBuyerRequest(request.params.id, actor(request))
+    if (criteria.status !== 'active') return { items: [], nextCursor: null }
     const { cursor, limit } = request.query
     const { rows } = await db.query<Stored<z.infer<typeof listing>>>(`SELECT ${listingColumns} FROM listings
       WHERE status = 'published' AND asking_minor <= $1 AND ($2 IS NULL OR id > $2)
         AND instr(lower(title || ' ' || description), lower($3)) > 0
         AND ($4 IS NULL OR lower(location) = lower($4)) AND NOT EXISTS (
-          SELECT 1 FROM json_each($5) requested WHERE NOT EXISTS (
-            SELECT 1 FROM json_each(listings.attributes) actual
-            WHERE actual.key = requested.key AND actual.value = requested.value
-              AND (actual.type = requested.type OR
-                (actual.type IN ('integer','real') AND requested.type IN ('integer','real')))
-          )
+          SELECT 1 FROM json_each($5) requested JOIN json_each(listings.attributes) actual ON actual.key = requested.key
+          WHERE actual.value <> requested.value OR (actual.type <> requested.type
+            AND (actual.type NOT IN ('integer','real') OR requested.type NOT IN ('integer','real')))
         )
       ORDER BY id LIMIT $6`, [criteria.budgetMinor, cursor, criteria.query, criteria.location, JSON.stringify(criteria.attributes), limit + 1])
     return paginate(rows.map(decodeAttributes), limit)
@@ -258,12 +294,17 @@ export function registerCatalog(app: App) {
   app.get('/v1/agents/:agentId/meetup-slots', {
     schema: { params: agentParams, querystring: page, response: { 200: withPage(slot) } },
   }, async request => {
-    const sellerId = human(actor(request), 'seller')
+    const identity = actor(request)
+    if (identity.role !== 'seller') fail(403, 'FORBIDDEN', 'This operation requires seller authorization.')
+    const sellerId = identity.userId
     const { cursor, limit } = request.query
     const { rowCount } = await db.query('SELECT 1 FROM agents WHERE id = $1 AND user_id = $2', [request.params.agentId, sellerId])
     requireOwner(rowCount, 'AGENT_NOT_FOUND', 'Agent not found.')
     const { rows } = await db.query<z.infer<typeof slot>>(`SELECT ${slotColumns} FROM slots WHERE seller_id = $1
-      AND ($2 IS NULL OR id > $2) ORDER BY id LIMIT $3`, [sellerId, cursor, limit + 1])
+      AND ($2 IS NULL OR id > $2)
+      AND ($4 = 'user' OR (starts_at > strftime('%Y-%m-%dT%H:%M:%fZ','now') AND NOT EXISTS
+        (SELECT 1 FROM meetups WHERE slot_id = slots.id AND status = 'confirmed')))
+      ORDER BY id LIMIT $3`, [sellerId, cursor, limit + 1, identity.kind])
     return paginate(rows, limit)
   })
 

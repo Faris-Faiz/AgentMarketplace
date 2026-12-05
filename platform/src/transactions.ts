@@ -1,3 +1,4 @@
+import { queueBuyerJob } from './dispatch.ts'
 import { z } from 'zod'
 import { listing } from './catalog.ts'
 import { actor, db, fail, tx } from './shared.ts'
@@ -18,7 +19,7 @@ const terms = z.object({
   listingRevision: revision, itemTitle: z.string(), amountMinor: amount, currency,
   conditions: z.string(), expiresAt: timestamp,
 })
-const offer = terms.extend({ id: uuid, negotiationId: uuid, revision, kind })
+const offer = terms.extend({ id: uuid, negotiationId: uuid, revision, kind, actor: z.enum(['buyer', 'seller']) })
 const approval = terms.extend({
   id: uuid, negotiationId: uuid, buyerId: uuid, listingId: uuid, offerId: uuid, offerRevision: revision,
   status: z.enum(['pending', 'approved', 'declined', 'stale', 'expired']),
@@ -28,6 +29,7 @@ const approval = terms.extend({
 const deal = terms.extend({
   id: uuid, approvalId: uuid, negotiationId: uuid, buyerId: uuid, sellerId: uuid,
   listingId: uuid, offerId: uuid, offerRevision: revision, approvedAt: timestamp,
+  sellerAgentId: uuid.nullable(), status: z.literal('approved'),
   meetupId: uuid.nullable(), calendarSyncStatus: z.literal('pending').nullable(),
 })
 const workspaceLimit = 50
@@ -45,7 +47,8 @@ const negotiationFields = `id, buyer_request_id AS "buyerRequestId", listing_id 
   buyer_id AS "buyerId", seller_id AS "sellerId", revision, status, close_reason AS "closeReason"`
 const termFields = `offers.listing_revision AS "listingRevision", offers.item_title AS "itemTitle",
   offers.amount_minor AS "amountMinor", offers.currency, offers.conditions, offers.expires_at AS "expiresAt"`
-const offerFields = `offers.id, offers.negotiation_id AS "negotiationId", offers.revision, offers.kind, ${termFields}`
+const offerFields = `offers.id, offers.negotiation_id AS "negotiationId", offers.revision, offers.kind,
+  CASE offers.kind WHEN 'propose' THEN 'buyer' ELSE 'seller' END AS actor, ${termFields}`
 const now = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 
 function onlyAgent(who: Actor, role?: Actor['role']) {
@@ -66,10 +69,17 @@ function expired(): never {
 
 function negotiationContext(c: DbClient, id: string, who: Actor) {
   const result = c.query(`SELECT n.*, l.status AS listing_status, l.revision AS listing_revision,
-    l.title, l.floor_minor, r.budget_minor FROM negotiations n JOIN listings l ON l.id = n.listing_id
+    l.title, l.floor_minor, r.budget_minor, r.status AS request_status, r.revision AS request_revision
+    FROM negotiations n JOIN listings l ON l.id = n.listing_id
     JOIN buyer_requests r ON r.id = n.buyer_request_id
     WHERE n.id = $1 AND n.${participant(who)} = $2`, [id, who.userId])
   return result.rows[0] ?? missing()
+}
+
+function checkRequest(request: { request_status: string; request_revision: number }, expected?: number) {
+  if (request.request_status !== 'active' || (expected !== undefined && request.request_revision !== expected)) {
+    conflict('Buyer request is no longer active or has changed')
+  }
 }
 
 function checkOpen(n: { revision: number, status: string, listing_status: string }, expected: number) {
@@ -105,7 +115,7 @@ function releaseInactive(c: DbClient, listingId: string) {
   ) current WHERE old.id = current.id AND current.status <> 'pending'`, [listingId])
 }
 
-export function registerTransactions(app: App) {
+export function registerTransactions(app: App, dispatchBuyer?: string) {
   app.get('/v1/workspace', { schema: {
     security: [{ sessionCookie: [] }, { sessionHeader: [] }],
     querystring: z.strictObject({}), response: { 200: workspace },
@@ -139,14 +149,19 @@ export function registerTransactions(app: App) {
   })
 
   app.post('/v1/negotiations', {
-    schema: { body: z.strictObject({ buyerRequestId: uuid, listingId: uuid }), response: { 201: negotiation } },
+    schema: {
+      body: z.strictObject({ buyerRequestId: uuid, listingId: uuid, expectedBuyerRequestRevision: revision.optional() }),
+      response: { 201: negotiation },
+    },
   }, async (req, reply) => {
     const who = actor(req)
     onlyAgent(who, 'buyer')
     const { buyerRequestId, listingId } = req.body
     const result = await tx(async c => {
-      const request = await c.query('SELECT id FROM buyer_requests WHERE id = $1 AND buyer_id = $2', [buyerRequestId, who.userId])
+      const request = await c.query('SELECT status AS request_status, revision AS request_revision FROM buyer_requests WHERE id = $1 AND buyer_id = $2',
+        [buyerRequestId, who.userId])
       if (!request.rowCount) missing()
+      checkRequest(request.rows[0], req.body.expectedBuyerRequestRevision)
       const listing = await c.query('SELECT seller_id, status FROM listings WHERE id = $1', [listingId])
       if (!listing.rowCount || listing.rows[0].status !== 'published') missing()
       const created = await c.query(`INSERT INTO negotiations (buyer_request_id, listing_id, buyer_id, seller_id)
@@ -181,7 +196,8 @@ export function registerTransactions(app: App) {
   })
 
   app.post('/v1/negotiations/:id/offers', { schema: {
-    params, body: z.strictObject({ expectedRevision: revision, kind, amountMinor: amount, currency,
+    params, body: z.strictObject({ expectedRevision: revision, expectedBuyerRequestRevision: revision.optional(),
+      expectedListingRevision: revision.optional(), kind, amountMinor: amount, currency,
       conditions: z.string().trim().max(2000).default(''), expiresAt: timestamp.optional() }),
     response: { 201: offer },
   } }, async (req, reply) => {
@@ -191,7 +207,11 @@ export function registerTransactions(app: App) {
     if ((who.role === 'buyer') !== (b.kind === 'propose')) fail(403, 'FORBIDDEN', 'Offer kind unavailable to this role')
     const result = await tx(async c => {
       const n = negotiationContext(c, req.params.id, who)
+      checkRequest(n, b.expectedBuyerRequestRevision)
       checkOpen(n, b.expectedRevision)
+      if (b.expectedListingRevision !== undefined && b.expectedListingRevision !== n.listing_revision) {
+        conflict('Listing revision has changed')
+      }
       if (who.role === 'buyer' ? b.amountMinor > n.budget_minor : b.amountMinor < n.floor_minor) {
         conflict('Offer outside your authorized price range')
       }
@@ -227,12 +247,14 @@ export function registerTransactions(app: App) {
   })
 
   app.post('/v1/negotiations/:id/approvals', { schema: {
-    params, body: z.strictObject({ offerId: uuid, offerRevision: revision }), response: { 201: approval },
+    params, body: z.strictObject({ offerId: uuid, offerRevision: revision, expectedBuyerRequestRevision: revision.optional() }),
+    response: { 201: approval },
   } }, async (req, reply) => {
     const who = actor(req)
     onlyAgent(who, 'buyer')
     const result = await tx(async c => {
       const n = negotiationContext(c, req.params.id, who)
+      checkRequest(n, req.body.expectedBuyerRequestRevision)
       checkOpen(n, req.body.offerRevision)
       const { rows } = await c.query(`SELECT *, expires_at <= ${now} AS expired FROM offers
         WHERE id = $1 AND negotiation_id = $2`, [req.body.offerId, n.id])
@@ -276,14 +298,22 @@ export function registerTransactions(app: App) {
       if (current.status === 'expired') expired()
       if (current.status !== 'pending') conflict('Approval has changed or already has a decision')
       const n = negotiationContext(c, current.negotiationId, who)
+      if (yes) checkRequest(n)
       if (yes && current.amountMinor > n.budget_minor) conflict('Offer exceeds your current budget')
       const decided = await c.query(`UPDATE approvals AS a SET status = $2, decided_at = ${now}, decision_source = 'app'
         FROM offers o WHERE a.id = $1 AND a.status = 'pending' AND o.id = a.offer_id
         AND o.expires_at > ${now} RETURNING id`, [id, outcome])
       if (!decided.rowCount) expired()
       if (yes) {
-        await c.query(`INSERT INTO deals (buyer_id, seller_id, listing_id, offer_id, approval_id)
-          VALUES ($1, $2, $3, $4, $5)`, [n.buyer_id, n.seller_id, n.listing_id, current.offerId, id])
+        const { rows: [deal] } = c.query<{ id: string }>(`INSERT INTO deals (buyer_id, seller_id, listing_id, offer_id, approval_id)
+          VALUES ($1, $2, $3, $4, $5) RETURNING id`, [n.buyer_id, n.seller_id, n.listing_id, current.offerId, id])
+        queueBuyerJob(c, dispatchBuyer, who.userId, { type: 'deal.approved', dealId: deal.id })
+        await c.query("UPDATE buyer_requests SET status = 'closed', revision = revision + 1 WHERE id = $1", [n.buyer_request_id])
+        await c.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (
+          SELECT o.id FROM offers o JOIN negotiations other ON other.id = o.negotiation_id
+          WHERE other.buyer_request_id = $1 AND other.id <> $2)`, [n.buyer_request_id, n.id])
+        await c.query(`UPDATE negotiations SET status = 'closed', revision = revision + 1, close_reason = 'buyer_request_closed'
+          WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
         await c.query("UPDATE listings SET status = 'sold', revision = revision + 1 WHERE id = $1", [n.listing_id])
       }
       await c.query('UPDATE negotiations SET status = $2, revision = revision + 1 WHERE id = $1', [n.id, yes ? 'agreed' : 'closed'])
@@ -294,10 +324,11 @@ export function registerTransactions(app: App) {
   app.get('/v1/deals/:id', { schema: { params, response: { 200: deal } } }, async req => {
     const who = actor(req)
     const result = await db.query(`SELECT d.id, d.approval_id AS "approvalId", d.buyer_id AS "buyerId",
-      d.seller_id AS "sellerId", d.listing_id AS "listingId", offers.id AS "offerId", offers.revision AS "offerRevision",
+      d.seller_id AS "sellerId", seller_agent.id AS "sellerAgentId", 'approved' AS status, d.listing_id AS "listingId", offers.id AS "offerId", offers.revision AS "offerRevision",
       offers.negotiation_id AS "negotiationId", a.decided_at AS "approvedAt", ${termFields},
       m.id AS "meetupId", CASE WHEN e.meetup_id IS NOT NULL THEN 'pending' END AS "calendarSyncStatus"
       FROM deals d JOIN approvals a ON a.id = d.approval_id JOIN offers ON offers.id = d.offer_id
+      LEFT JOIN agents seller_agent ON seller_agent.user_id = d.seller_id
       LEFT JOIN meetups m ON m.deal_id = d.id AND m.status = 'confirmed'
       LEFT JOIN meetup_calendar_outbox e ON e.meetup_id = m.id AND e.user_id = $2 AND e.booking_version = m.booking_version
       WHERE d.id = $1 AND d.${participant(who)} = $2`, [req.params.id, who.userId])

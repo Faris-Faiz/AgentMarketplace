@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import type { DbClient } from '../src/shared.ts'
 
@@ -141,6 +141,10 @@ async function run(): Promise<string[]> {
         }
       }
       const imported = await copy(client)
+      // The destination was migrated while empty. Reconcile the v1 rows imported above.
+      for (const file of ['004_reconcile_fulfilled_requests.sql', '005_demo_slot_scope.sql']) {
+        client.exec(readFileSync(new URL('../migrations/' + file, import.meta.url), 'utf8'))
+      }
       if (client.query('PRAGMA foreign_key_check').rows.length) throw new ImportError('SQLite foreign key check failed.')
       const integrity = client.query<{ integrity_check: string }>('PRAGMA integrity_check').rows
       if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') {

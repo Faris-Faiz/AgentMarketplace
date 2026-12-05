@@ -1,3 +1,4 @@
+import { startBuyerDispatch, type BuyerDispatch } from './dispatch.ts'
 import Fastify, { LogController } from 'fastify'
 import type { FastifyError, FastifyRequest } from 'fastify'
 import swagger from '@fastify/swagger'
@@ -17,7 +18,7 @@ const openApiSecurity: Record<string, string[]>[] = [{ sessionCookie: [] }, { se
 
 type StoredResponse = { fingerprint: string; status: number; content_type: string | null; body: string | null }
 
-export async function buildApp({ logger = false } = {}) {
+export async function buildApp({ logger = false, buyerDispatch }: { logger?: boolean; buyerDispatch?: BuyerDispatch } = {}) {
   const app = Fastify({ logger, logController: new LogController({ disableRequestLogging: true }) })
     .withTypeProvider<ZodTypeProvider>()
   app.setValidatorCompiler(validatorCompiler)
@@ -149,8 +150,9 @@ export async function buildApp({ logger = false } = {}) {
     return { ok: true as const }
   })
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger())
-  registerCatalog(app)
-  registerTransactions(app)
+  registerCatalog(app, buyerDispatch?.buyerId)
+  registerTransactions(app, buyerDispatch?.buyerId)
+  if (buyerDispatch) startBuyerDispatch(app, buyerDispatch)
   registerMeetups(app)
   return app
 }

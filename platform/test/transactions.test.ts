@@ -103,6 +103,41 @@ function decide(id: string, auth: string, offerRevision: number, decision = 'yes
   return post(`/approvals/${id}/decision`, auth, { offerRevision, decision }, key)
 }
 
+test('worker writes are bound to the request revision and one human approval fulfills it', async () => {
+  const seller = await identity('seller')
+  const buyer = await identity('buyer')
+  const { rows: [agent] } = db.query("INSERT INTO agents (user_id, name) VALUES ($1, 'Seller') RETURNING id", [seller.id])
+  const request = body(await post('/buyer-requests', buyer.user, { query: 'lamp', budgetMinor: 13000, currency: 'MYR' }), 201)
+  const listingId = await listing(seller)
+  const create = { buyerRequestId: request.id, listingId }
+  body(await post('/negotiations', buyer.agent, { ...create, expectedBuyerRequestRevision: 2 }), 409)
+  const first = body(await post('/negotiations', buyer.agent, { ...create, expectedBuyerRequestRevision: 1 }), 201)
+  const rival = body(await post('/negotiations', buyer.agent, { ...create, listingId: await listing(seller) }), 201)
+  const offersPath = '/negotiations/' + first.id + '/offers'
+  const proposal = { kind: 'propose', expectedRevision: 0, amountMinor: 10000, currency: 'MYR' }
+  body(await post(offersPath, buyer.agent, { ...proposal, expectedBuyerRequestRevision: 2 }), 409)
+  body(await post(offersPath, buyer.agent, { ...proposal, expectedListingRevision: 99 }), 409)
+  assert.equal(body(await post(offersPath, buyer.agent, { ...proposal, expectedBuyerRequestRevision: 1 }), 201).actor, 'buyer')
+  const offer = body(await firm(first.id, seller, 1), 201)
+  assert.equal(offer.actor, 'seller')
+  const approvalsPath = '/negotiations/' + first.id + '/approvals'
+  const terms = { offerId: offer.id, offerRevision: offer.revision }
+  body(await post(approvalsPath, buyer.agent, { ...terms, expectedBuyerRequestRevision: 2 }), 409)
+  const hold = body(await post(approvalsPath, buyer.agent, { ...terms, expectedBuyerRequestRevision: 1 }), 201)
+  const rivalOffer = body(await firm(rival.id, seller), 201)
+  const otherHold = body(await reserve(rivalOffer, buyer), 201)
+  const result = body(await decide(hold.id, buyer.user, offer.revision), 200)
+  const deal = body(await get('/deals/' + result.dealId, buyer.agent), 200)
+  assert.equal(deal.sellerAgentId, agent.id)
+  assert.equal(deal.status, 'approved')
+  const closed = body(await get('/buyer-requests/' + request.id, buyer.agent), 200)
+  assert.equal(closed.status, 'closed')
+  assert.equal(closed.revision, 2)
+  body(await post('/negotiations', buyer.agent, { ...create, expectedBuyerRequestRevision: 2 }), 409)
+  assert.equal(body(await get('/approvals/' + otherHold.id, buyer.user), 200).status, 'stale')
+  body(await decide(otherHold.id, buyer.user, rivalOffer.revision), 409)
+})
+
 test('two processes contend for one hold, and decline and approval retries survive process exit', { timeout: 15000 }, async t => {
   const [seller, a, b] = await Promise.all([identity('seller'), identity('buyer'), identity('buyer')])
   const listingId = await listing(seller)
@@ -307,4 +342,35 @@ test('workspace caps seller listings with a stable order', async () => {
     SELECT $1, 'Desk lamp', 100, 80 FROM numbers RETURNING id`, [seller.id])
   const summary = body(await get('/workspace', seller.user), 200)
   assert.deepEqual(summary.listings.map((l: { id: string }) => l.id), rows.map(l => l.id).sort().slice(0, 50))
+})
+
+test('editing a buyer request invalidates its old hold and cancellation stops further negotiation', async () => {
+  const seller = await identity('seller')
+  const buyer = await identity('buyer')
+  const listingId = await listing(seller)
+  const request = body(await post('/buyer-requests', buyer.user, { query: 'lamp', budgetMinor: 14000, currency: 'MYR' }), 201)
+  const path = '/buyer-requests/' + request.id
+  const create = { buyerRequestId: request.id, listingId }
+  const n = body(await post('/negotiations', buyer.agent, create), 201)
+  const offer = body(await firm(n.id, seller), 201)
+  const held = body(await reserve(offer, buyer), 201)
+  const edit = { ...postRequest(path, buyer.user, { expectedRevision: 1, budgetMinor: 13000 }), method: 'PATCH' as const }
+  const foreignBuyer = await identity('buyer')
+  body(await app.inject({ ...edit, headers: { ...edit.headers, authorization: foreignBuyer.user } }), 404)
+  const updated = body(await app.inject(edit), 200)
+  assert.equal(updated.revision, 2)
+  assert.equal(updated.status, 'active')
+  assert.equal(updated.budgetMinor, 13000)
+  assert.deepEqual(body(await app.inject(edit), 200), updated)
+  body(await app.inject({ ...edit, headers: { ...edit.headers, 'idempotency-key': randomUUID() } }), 409)
+  assert.equal(body(await get('/approvals/' + held.id, buyer.user), 200).status, 'stale')
+  body(await decide(held.id, buyer.user, offer.revision), 409)
+  assert.equal(body(await get('/negotiations/' + n.id, buyer.agent), 200).status, 'closed')
+  const canceled = body(await app.inject({
+    ...postRequest(path, buyer.user, { expectedRevision: 2, status: 'canceled' }), method: 'PATCH',
+  }), 200)
+  assert.equal(canceled.status, 'canceled')
+  assert.equal(canceled.revision, 3)
+  assert.deepEqual(body(await get(path + '/matches', buyer.agent), 200).items, [])
+  body(await post('/negotiations', buyer.agent, { ...create, expectedBuyerRequestRevision: 3 }), 409)
 })

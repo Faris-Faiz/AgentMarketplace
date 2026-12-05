@@ -1,9 +1,10 @@
+import { dispatchConfig } from './dispatch.ts'
 import { buildApp } from './app.ts'
 import { migrate } from '../db/migrate.ts'
 import { db } from './shared.ts'
 
 await migrate()
-const app = await buildApp({ logger: true })
+const app = await buildApp({ logger: true, buyerDispatch: dispatchConfig(process.env) })
 
 async function shutdown() {
   await app.close()

@@ -69,6 +69,7 @@ test('catalog ownership, scopes, sold listings and atomic idempotency', async t 
   const shopperListing = await app.inject({ url: listingUrl, headers: buyerAgent })
   assert.equal(shopperListing.statusCode, 200, shopperListing.body)
   assert.equal(shopperListing.json().floorMinor, undefined)
+  assert.equal(shopperListing.json().sellerAgentId, sellerAgent)
 
   const request = await app.inject({
     method: 'POST', url: '/v1/buyer-requests', headers: { ...buyerSession, 'idempotency-key': 'new-search' },
@@ -82,7 +83,9 @@ test('catalog ownership, scopes, sold listings and atomic idempotency', async t 
   db.query('UPDATE buyer_requests SET attributes = $1 WHERE id = $2',
     [JSON.stringify({ working: 1 }), request.json().id])
   assert.deepEqual((await app.inject(matches)).json().items, [])
-  db.query('UPDATE buyer_requests SET attributes = $1 WHERE id = $2', ['{}', request.json().id])
+  db.query('UPDATE buyer_requests SET attributes = $1 WHERE id = $2',
+    [JSON.stringify({ shade: 'white' }), request.json().id])
+  assert.deepEqual((await app.inject(matches)).json().items.map((item: { id: string }) => item.id), [listing.id])
 
   await db.query("UPDATE listings SET status = 'sold', revision = revision + 1 WHERE id = $1", [listing.id])
   assert.deepEqual((await app.inject(matches)).json().items, [])

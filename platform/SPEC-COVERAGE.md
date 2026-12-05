@@ -1,6 +1,6 @@
 # Platform coverage against the hackathon spec
 
-The platform supports a human-approved purchase with payment at meetup. The current demo uses seeded identities, REST calls from the harnesses, in-app approval and downloadable calendar files. A buyer request alone does not start a negotiation. The buyer and seller teams supply the autonomous workflows.
+This audit records the pre-integration baseline below. Main now supports automatic buyer dispatch, platform-backed seller offers and browser booking. The local browser acceptance test exercises both harnesses, the seller inbox, calendar downloads and restart recovery with offline model responses. [Current handoff](HANDOFF.md) · [Run the test](HARNESS.md#run-the-browser-acceptance-test)
 
 ## Evidence and scope
 

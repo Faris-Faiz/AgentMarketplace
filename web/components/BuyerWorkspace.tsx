@@ -65,21 +65,24 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : 'The request failed. Try again.'
 }
 
-function useRead<T>(path: string | null, version: number, keepPrevious = false) {
+function useRead<T>(path: string | null, version: number, keepPrevious = false, poll = false) {
   const [result, setResult] = useState<{ path: string; version: number; read: Read<T> }>()
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    api<T>(path, { signal: controller.signal }).then(
-      data => {
-        if (!controller.signal.aborted) setResult({ path, version, read: { data } })
-      },
-      error => {
-        if (!controller.signal.aborted) setResult({ path, version, read: { error: message(error) } })
-      },
-    )
-    return () => controller.abort()
-  }, [path, version])
+    let timer: number | undefined
+    async function update(url: string) {
+      try {
+        const data = await api<T>(url, { signal: controller.signal })
+        if (!controller.signal.aborted) setResult({ path: url, version, read: { data } })
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ path: url, version, read: { error: message(error) } })
+      }
+      if (poll && !controller.signal.aborted) timer = window.setTimeout(() => update(url), 5000)
+    }
+    void update(path)
+    return () => { controller.abort(); window.clearTimeout(timer) }
+  }, [path, version, poll])
   return result && result.path === path && (keepPrevious || result.version === version) ? result.read : undefined
 }
 
@@ -426,7 +429,7 @@ function MeetupPanel({ id, userId, version, refresh, keepSelected }: {
   const deal = useRead<Deal>(`/v1/deals/${id}`, version)
   const current = deal?.data
   const meetup = useRead<Meetup>(current?.meetupId ? `/v1/meetups/${current.meetupId}` : null, version)
-  const options = useRead<MeetupOptions>(current && !current.meetupId ? `/v1/deals/${id}/meetup-options` : null, version)
+  const options = useRead<MeetupOptions>(current && !current.meetupId ? `/v1/deals/${id}/meetup-options` : null, version, false, true)
   const [selectedSlot, setSelectedSlot] = useState<string>()
   const write = useWrite(userId, refresh)
   const nextExpiry = [options?.data?.expiresAt, options?.data?.slots[0]?.startsAt]
@@ -486,7 +489,7 @@ export function BuyerWorkspace({ section, onNavigate }: {
 }) {
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion(value => value + 1), [])
-  const workspace = useRead<Workspace>('/v1/workspace', version, true)
+  const workspace = useRead<Workspace>('/v1/workspace', version, true, ['overview', 'requests', 'approvals'].includes(section))
   const me = useRead<{ userId: string; role: 'buyer' | 'seller' }>('/v1/me', version, true)
   const [approvalId, setApprovalId] = useState<string | null>(null)
   const [overviewId, setOverviewId] = useState<string | null>(null)

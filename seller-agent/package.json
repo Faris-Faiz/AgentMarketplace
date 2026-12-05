@@ -6,13 +6,16 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test deals.test.ts service.test.ts intent.test.ts",
+    "test": "node --experimental-strip-types --test deals.test.ts service.test.ts intent.test.ts platform.test.ts",
     "demo": "node --experimental-strip-types demo.ts",
     "start": "node --experimental-strip-types start.ts",
-    "test:model": "node --experimental-strip-types live.ts"
+    "test:model": "node --experimental-strip-types live.ts",
+    "start:platform": "node --experimental-strip-types start-platform.ts"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.8.0",
-    "@earendil-works/pi-ai": "1.8.0"
+    "@earendil-works/pi-ai": "1.8.0",
+    "openai": "^7.59.0",
+    "zod": "^4.6.7"
   }
 }

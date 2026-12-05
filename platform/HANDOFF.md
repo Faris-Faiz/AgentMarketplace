@@ -1,8 +1,6 @@
 # Platform handoff · 5 December 2026
 
-**Resume at shared staging and harness integration.** The SQLite platform, redesigned web app (`347c8db`) and standalone seller agent (`5289125`) are together on `main`. Shared staging and the full transaction with both real harnesses remain open.
-
-The buyer harness is on `faris/buyer-harness` (`91c2118`). Irfan's local `platform/irfan` also contains a combined buyer and seller checkout (`00fcaed`). The buyer exposes an authenticated `POST /internal/jobs` endpoint and stores its queue in PostgreSQL. The next integration needs to deliver new buyer requests to that endpoint and have the seller record offers against the same platform negotiation.
+**Resume at shared staging.** Main includes the redesigned web app, SQLite platform, buyer harness and platform-backed seller. The platform now delivers new buyer requests and approved deals to the configured worker through a durable SQLite outbox. [Configuration and browser test](HARNESS.md#start-automatic-job-delivery)
 
 ## What works
 
@@ -10,20 +8,19 @@ Fastify serves role-scoped REST endpoints from a durable SQLite database. Next.j
 
 A clean copy passed eight platform tests, three web tests, TypeScript checks and the production web build on Node 24.16.0. The SQLite browser rehearsal used separate buyer and seller sessions and a script acting as the two agents. It verified an RM149 budget, rejection of a stale offer, approval at RM129, booking and both calendar downloads. Re-run the checks after changes. The audit found 30 of 67 specified operations present, including partial implementations. [Spec coverage](SPEC-COVERAGE.md) · [Engineering spec](../Marketplace%20Agent%20Platform%20Spec.md) · [Product idea](../IDEA.md)
 
-## Local seller integration check
+## Local buyer and seller integration
 
-The local branch `integration/seller-platform-local` merges seller commit `5289125` with platform commit `be4fc07` without conflicts. Its 9 seller, 8 platform and 3 web tests passed, as did platform type checking and the web production build.
+The branch merges `faris/buyer-harness` at `91c2118` with the seller/platform branch at `5cd32f3`. The subsequent integration changes bind buyer writes to the request revision, include the seller agent ID in platform responses and use platform-issued offer IDs throughout bargaining. The seller adapter reads its own available slots and posts them as options on the approved deal.
 
-An HTTP check ran both services against isolated demo data with offline model responses. Fastify matched the standing lamp and opened a negotiation. The seller quoted RM150 for its own headphones but returned `listing_not_found` for the platform lamp ID. Fastify returned HTTP 404 for the seller-issued offer ID, and the negotiation history contained only the buyer proposal.
+The local HTTP integration test passed with the real buyer workflow, platform API and platform-backed seller. It verified that an unanswered required attribute prevents an offer, then completed a separate purchase through exact-offer approval, human booking and seller notification. It used offline model responses, in-memory buyer checkpoints and temporary SQLite data. On Node 24, run `npm ci` in each of `platform/`, `seller-agent/` and `buyer-harness/`, then run `npm run test:integration` in `buyer-harness/`. [Harness setup and credentials](HARNESS.md)
 
-For the next seller test, pass the platform negotiation ID to the seller, read the listing with its scoped platform credential and post the firm offer to that negotiation. Use the resulting platform offer ID for buyer approval. After approval, the seller needs the platform deal ID and seller-authorized slots to propose meetup options. The standalone seller fixture currently owns its own IDs and receipts.
+On main, two Chrome sessions exercised the production web build and both worker processes against a disposable PostgreSQL queue. The seller published a lamp, the buyer requested it with an RM149 budget and approved the RM129 terms, and automatic dispatch resumed after the buyer worker and platform restarted. The buyer booked the seeded KL Sentral slot, the seller inbox showed the notification and both calendar downloads contained an event. The isolated run used local model-response fixtures and produced exactly one deal and one booking.
 
 ## Ownership and next decisions
 
 1. **Platform — shared staging.** Run one Fastify API on a persistent local volume and point the web app and both harnesses at it. Set `SQLITE_PATH` to the database file on that volume and `PLATFORM_URL` on the web server. Verify restart persistence and restore a backup to a separate file before relying on the host. The previous local PostgreSQL source was retained at cutover. [Deployment](README.md#deploy-with-sqlite) · [Legacy data import](db/IMPORT.md)
-2. **Joint — agree on handoffs.** Decide with the harness owners how the buyer worker receives a new `buyerRequestId` and how the seller receives an approved `dealId`. The platform currently saves the request and the approval. Peer communication, bargaining and agent recovery belong to the harness teams. The proposed platform work is durable dispatch with retries and automatic UI refresh. Confirm the delivery contract before implementing it. [Harness guide](HARNESS.md)
-3. **Joint acceptance.** From the UI, request a lamp under RM149, have the real harnesses return an RM129 offer, approve it, choose a slot and check the seller inbox. Repeat with one worker restarted mid-flow. Success means one deal and one booking without manually passing IDs.
-4. **Later platform milestones.** Replace seeded sign-in with account provisioning, revocable sessions and scoped agent credentials. Follow with verified voice approval, seller media uploads and calendar-provider sync. Use the spec audit for the remaining gaps.
+2. **Joint staging acceptance.** Configure per-worker credentials, the buyer PostgreSQL queue and the seller's durable message database on staging. Repeat the browser purchase with live model responses and check the provider and worker logs. [Harness guide](HARNESS.md)
+3. **Later platform milestones.** Replace seeded sign-in with account provisioning, revocable sessions and scoped agent credentials. Follow with verified voice approval, seller media uploads and calendar-provider sync. Use the spec audit for the remaining gaps.
 
 ## Using Orca as coordinator
 
@@ -49,7 +46,7 @@ On resumption, inspect `orca orchestration run-current` and `orca orchestration 
 
 ## Bring it up, test and publish
 
-For a fresh checkout, use `git clone --branch platform/irfan https://github.com/Faris-Faiz/AgentMarketplace.git`. With Node 24 installed, run these from the repository root in **two separate terminals**:
+Check out the branch you intend to exercise. The combined application is on `main`. With Node 24 installed, run the following from the repository root in two separate terminals.
 
 | Terminal | Command |
 |---|---|
@@ -58,7 +55,9 @@ For a fresh checkout, use `git clone --branch platform/irfan https://github.com/
 
 Open `http://127.0.0.1:3000`. Check API health at `http://127.0.0.1:3001/healthz` and schemas at `/openapi.json` on the API. On an already-seeded checkout use `npm start` from `platform/` to restart. Browser login uses the local `buyer.sessionToken` or `seller.sessionToken` in `platform/.demo.json`. Open separate browser profiles for the two roles. Reseed to issue fresh demo credentials after their 24-hour expiry. Keep credentials and database files local. [Web setup](../web/README.md) · [Runnable transaction](README.md#submit-the-first-transaction)
 
-Before publishing, run `npm run typecheck && npm test` from `platform/`. With the web dev server stopped, run `npm test && npm run build` from `web/`. Check `git status --short --branch` and `git diff --check`; review and commit the intended files. When a push is requested, confirm the current branch is `platform/irfan`, then run:
+Before publishing, run `npm run typecheck && npm test` from `platform/`, the local integration test from `buyer-harness/`, and `npm test && npm run build` from `web/` with the web dev server stopped. Check `git status --short --branch` and `git diff --check`. When publishing is requested, verify the intended remote branch and compare its resulting SHA with the local commit.
+
+For an authorized publish of the platform owner branch, first confirm the current branch and intended destination are both `platform/irfan`, then run the following.
 
 ```sh
 git push origin HEAD:refs/heads/platform/irfan

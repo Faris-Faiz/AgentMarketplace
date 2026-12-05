@@ -45,7 +45,7 @@ function parsePlace(input: ObjectValue): Place {
   return { venue, address, startsAt: new Date(date).toISOString() };
 }
 
-function authorized(req: IncomingMessage, token: string) {
+export function authorized(req: IncomingMessage, token: string) {
   const expected = Buffer.from('Bearer ' + token);
   const candidate = Buffer.from(req.headers.authorization ?? '');
   if (candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
@@ -53,7 +53,7 @@ function authorized(req: IncomingMessage, token: string) {
   }
 }
 
-async function body(req: IncomingMessage) {
+export async function body(req: IncomingMessage) {
   const chunks: Buffer[] = [];
   let bytes = 0;
   for await (const chunk of req) {
@@ -65,7 +65,7 @@ async function body(req: IncomingMessage) {
   catch { throw new DealError(400, 'invalid_json'); }
 }
 
-function send(res: ServerResponse, status: number, data: unknown) {
+export function send(res: ServerResponse, status: number, data: unknown) {
   res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(data));
 }
@@ -78,7 +78,7 @@ export function sellerServer(config: Fixture) {
   let boostUntil = 0;
   let lastBoostAt: number | undefined;
   let buyerSuggestion: Place | undefined;
-  let booked: (Place & { id: string; dealId: string }) | undefined;
+  let booked: (PublicListing['slots'][number] & { dealId: string }) | undefined;
   return createServer(async (req, res) => {
     let rpcId: unknown = null;
     try {
