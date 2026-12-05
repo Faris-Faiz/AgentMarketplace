@@ -10,25 +10,29 @@ import { authorized, body, send } from './service.ts';
 const id = z.uuid();
 const revision = z.int().nonnegative();
 const instant = z.iso.datetime({ offset: true });
-const dateWindow = z.strictObject({ startAt: instant, endAt: instant, timeZone: z.string().min(1).max(120) });
 const field = z.string().min(1).max(120);
+const timeZone = field.refine(value => {
+  if (/^[+-]/.test(value)) return false;
+  try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch { return false; }
+});
+const dateWindow = z.strictObject({ startAt: instant, endAt: instant, timeZone });
 const input = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('listing.question'), negotiationId: id, listingId: id,
     questions: z.array(field).min(1).max(50) }),
   z.strictObject({ type: z.literal('offer.propose'), negotiationId: id, offerId: id, expectedRevision: revision }),
   z.strictObject({ type: z.literal('deal.approved'), negotiationId: id, dealId: id }),
-  z.strictObject({ type: z.literal('meetup.options.request'), dealId: id, dateWindow, timeZone: field }),
+  z.strictObject({ type: z.literal('meetup.options.request'), dealId: id, dateWindow, timeZone }),
 ]);
 type Input = z.infer<typeof input>;
-const message = z.object({ kind: z.literal('message'), role: z.literal('user'), messageId: field,
-  contextId: field.optional(), parts: z.tuple([z.object({ kind: z.literal('data'), data: input })]) });
+const message = z.strictObject({ kind: z.literal('message'), role: z.literal('user'), messageId: field,
+  contextId: field.optional(), parts: z.tuple([z.strictObject({ kind: z.literal('data'), data: input })]) });
 const rpc = z.object({ jsonrpc: z.literal('2.0'), id: z.union([z.string(), z.int()]), method: z.string(), params: z.unknown() });
 const offer = z.object({ id, negotiationId: id, revision, kind: z.enum(['propose', 'counter', 'firm']),
   listingRevision: revision, amountMinor: z.int().positive(), currency: z.literal('MYR'), expiresAt: instant });
 const listing = z.object({ id, sellerAgentId: id, floorMinor: z.int().positive(), askingMinor: z.int().positive(),
   revision, status: z.string(), attributes: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])) });
 const negotiation = z.object({ id, listingId: id, buyerId: id, status: z.string(), revision });
-const deal = z.object({ id, negotiationId: id, buyerId: id, sellerAgentId: id, status: z.literal('approved') });
+const deal = z.object({ id, negotiationId: id, buyerId: id, sellerAgentId: id.nullable(), status: z.string() });
 const slot = z.object({ id, startsAt: instant, endsAt: instant, timeZone: z.string() });
 const slotPage = z.object({ items: z.array(slot), nextCursor: id.nullable() });
 const options = z.object({ dealId: id, slotIds: z.array(id), expiresAt: instant });
@@ -96,11 +100,11 @@ export function platformSellerServer(config: Config) {
     }
     // A crash after a platform write replays the exact persisted payload and key.
     if (row.plan) return enact(JSON.parse(row.plan));
-    const verdict = await config.guard({ recipient: 'seller', action: data.type,
-      ...(data.type === 'listing.question' && { text: JSON.stringify(data.questions) }) });
-    if (verdict !== 'allow') throw new DealError(verdict === 'block' ? 403 : 503,
-      verdict === 'block' ? 'intent_blocked' : 'intent_check_unavailable');
     if (data.type === 'listing.question' || data.type === 'offer.propose') {
+      const verdict = await config.guard({ recipient: 'seller', action: data.type,
+        ...(data.type === 'listing.question' && { text: JSON.stringify(data.questions) }) });
+      if (verdict !== 'allow') throw new DealError(verdict === 'block' ? 403 : 503,
+        verdict === 'block' ? 'intent_blocked' : 'intent_check_unavailable');
       const n = await api('/negotiations/' + data.negotiationId, negotiation);
       if (n.buyerId !== config.buyerId || n.id !== data.negotiationId || n.status !== 'open') throw new DealError(404, 'negotiation_unavailable');
       const item = await api('/listings/' + n.listingId, listing);
@@ -137,8 +141,10 @@ export function platformSellerServer(config: Config) {
       return mutate({ path, body: { expectedRevision: bid.revision, expectedListingRevision: item.revision, kind, amountMinor, currency: bid.currency,
         conditions: 'Payment at meetup' } });
     }
+    // Postapproval messages carry only typed control data. The platform deal grants authority.
     const agreed = await api('/deals/' + data.dealId, deal);
-    if (agreed.id !== data.dealId || agreed.buyerId !== config.buyerId || agreed.sellerAgentId !== config.sellerAgentId ||
+    if (agreed.status !== 'approved' || agreed.id !== data.dealId ||
+        agreed.buyerId !== config.buyerId || agreed.sellerAgentId !== config.sellerAgentId ||
         (data.type === 'deal.approved' && agreed.negotiationId !== data.negotiationId)) throw new DealError(404, 'deal_unavailable');
     if (data.peerContextId && data.peerContextId !== digest(owner, agreed.negotiationId)) {
       throw new DealError(409, 'invalid_context');

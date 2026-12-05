@@ -9,9 +9,10 @@ import { openWorkspace, startDemo, stop } from './demo-stack.mjs'
 
 const nav = (page, name) => page.getByRole('navigation').getByRole('button', { name, exact: true }).click()
 const count = (state, table) => state.prepare('SELECT count(*) AS n FROM ' + table).get().n
+const live = process.env.MARKETPLACE_LIVE_MODELS === '1'
 
 async function withDemo(t, threeSellers) {
-  const stack = await startDemo({ threeSellers })
+  const stack = await startDemo({ threeSellers, live: threeSellers && live })
   t.after(() => stack.cleanup())
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   t.after(() => browser.close())
@@ -89,7 +90,8 @@ function sellerMessages(stack, seller) {
   } finally { db.close() }
 }
 
-test('three seller processes produce two firm prices, one exclusion and one voice-reviewed browser trade', { timeout: 150_000 }, async t => {
+test('three seller processes produce two firm prices, one exclusion and one voice-reviewed browser trade',
+  { timeout: live ? 300_000 : 150_000 }, async t => {
   const demo = await withDemo(t, true)
   const { stack, state, buyerPage } = demo
   const [winner, runnerUp, excluded] = stack.sellers
@@ -121,7 +123,7 @@ test('three seller processes produce two firm prices, one exclusion and one voic
     [excluded, 'Excluded · Required attribute unverified (condition)', 'No verified firm quote'],
   ]) {
     const card = comparison.getByRole('listitem', { name: seller.displayName })
-    await card.getByText(outcome, { exact: true }).waitFor({ timeout: 45000 })
+    await card.getByText(outcome, { exact: true }).waitFor({ timeout: live ? 180_000 : 45_000 })
     await card.getByText(quote, { exact: true }).waitFor()
   }
   await comparison.getByRole('listitem', { name: winner.displayName })
@@ -184,8 +186,12 @@ test('three seller processes produce two firm prices, one exclusion and one voic
 
   await finishTrade(demo, approve)
   assert.deepEqual(approvals(), [{ listing_id: winner.listingId, status: 'approved', decision_source: 'app' }])
-  const deal = state.prepare('SELECT listing_id, seller_id FROM deals').get()
-  assert.deepEqual({ ...deal }, { listing_id: winner.listingId, seller_id: winner.userId })
+  const deal = state.prepare('SELECT id, listing_id, seller_id FROM deals').get()
+  assert.equal(deal.listing_id, winner.listingId)
+  assert.equal(deal.seller_id, winner.userId)
+  const sellerReplies = sellerMessages(stack, winner).filter(({ request }) => request.dealId === deal.id)
+  assert.deepEqual(sellerReplies.map(({ reply }) => reply.type).sort(), ['deal.approved', 'meetup.options.reply'])
+  assert.deepEqual(sellerReplies.find(({ reply }) => reply.type === 'meetup.options.reply').reply.slotIds, [winner.slotId])
   assert.equal(state.prepare('SELECT slot_id FROM meetups').get().slot_id, winner.slotId)
   const notifications = state.prepare('SELECT user_id, kind FROM notifications').all().map(row => ({ ...row }))
   assert.deepEqual(notifications, [{ user_id: winner.userId, kind: 'meetup.confirmed' }])

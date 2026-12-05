@@ -76,6 +76,12 @@ The response reads back the exact offer. Return to the approval in the app to ma
 
 For live model responses, supply `OPENAI_API_KEY` in your local shell and run `npm --prefix integration run demo -- --live`. The workers also accept `OPENAI_MODEL` and `OPENAI_BASE_URL` from that shell. [Buyer setup](../buyer-harness/README.md) · [Seller setup](../seller-agent/README.md)
 
+With the same local model credentials loaded, run the headless three-seller acceptance with live inference and the signed voice fixture.
+
+```sh
+MARKETPLACE_LIVE_MODELS=1 node --test --test-name-pattern 'three seller processes' integration/browser.test.mjs
+```
+
 ## Buyer harness
 
 | Step | Call relative to `/v1` | Use the result |

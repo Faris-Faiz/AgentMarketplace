@@ -22,6 +22,8 @@ On main, two Chrome sessions exercised the production web build and both worker 
 
 Use the [three-seller Chrome demo](HARNESS.md#walk-through-the-three-seller-demo-in-chrome) for the next rehearsal. It starts three platform-backed sellers with fresh storage. The buyer requests a required condition, reviews two firm quotes and sees why the cheaper listing was excluded. The browser suite verifies the winning offer through a signed local voice fixture before approving in the app. It also verifies restart recovery and the original single-seller purchase.
 
+The headless three-seller acceptance passed with live OpenAI inference on a fresh SQLite and PostgreSQL stack. Ampang won at RM120 against Bangsar’s RM135 firm quote, and Pudu’s RM90 listing stayed unreserved because its seller could not verify the required condition. The signed local voice fixture read the exact terms before the buyer approved in the app. After the platform and buyer worker restarted, the winning seller acknowledged the approved deal, published its KL Sentral slot, and received the confirmed meetup in its inbox. Both participants downloaded the calendar event. [Live acceptance command](HARNESS.md#walk-through-the-three-seller-demo-in-chrome)
+
 ## Ownership and next decisions
 
 1. **Platform — shared staging.** Run one Fastify API on a persistent local volume and point the web app and both harnesses at it. Set `SQLITE_PATH` to the database file on that volume and `PLATFORM_URL` on the web server. Verify restart persistence and restore a backup to a separate file before relying on the host. The previous local PostgreSQL source was retained at cutover. [Deployment](README.md#deploy-with-sqlite) · [Legacy data import](db/IMPORT.md)
