@@ -1,58 +1,81 @@
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readdir, readFile } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { after, before, test } from 'node:test'
-import { setTimeout as delay } from 'node:timers/promises'
-import pg from 'pg'
+import type { TestContext } from 'node:test'
+import { buildApp } from '../src/app.ts'
+import { demoAgentScopes } from '../src/auth.ts'
+import { db, hash } from '../src/shared.ts'
 
-const schema = 'test_transactions_' + randomUUID().replaceAll('-', '')
-const url = new URL(process.env.DATABASE_URL ??
-  `postgresql://marketplace:marketplace@127.0.0.1:${process.env.MARKETPLACE_DB_PORT ?? 55432}/marketplace`)
-const admin = new pg.Pool({ connectionString: url.href })
-url.searchParams.set('options', '-c search_path=' + schema)
-process.env.DATABASE_URL = url.href
-const { db, hash } = await import('../src/shared.ts')
-const { demoAgentScopes } = await import('../src/auth.ts')
-const { buildApp } = await import('../src/app.ts')
 let app: Awaited<ReturnType<typeof buildApp>>
 
 async function identity(role: 'seller' | 'buyer') {
   const { rows: [user] } = await db.query('INSERT INTO accounts (role, display_name) VALUES ($1, $1) RETURNING id', [role])
   const session = randomBytes(32).toString('base64url')
   const bearer = randomBytes(32).toString('base64url')
-  await db.query(`INSERT INTO credentials (token_hash, user_id, kind, scopes, expires_at) VALUES
-    ($1, $2, 'user', '{}', now() + interval '1 day'), ($3, $2, 'agent', $4, now() + interval '1 day')`,
-  [hash(session), user.id, hash(bearer), demoAgentScopes[role]])
+  const expiresAt = new Date(Date.now() + 86400000).toISOString()
+  db.query(`INSERT INTO credentials (token_hash, user_id, kind, scopes, expires_at) VALUES
+    ($1, $2, 'user', '[]', $5), ($3, $2, 'agent', $4, $5)`,
+  [hash(session), user.id, hash(bearer), JSON.stringify(demoAgentScopes[role]), expiresAt])
   return { id: user.id, user: 'Session ' + session, agent: 'Bearer ' + bearer }
 }
 
 type Identity = Awaited<ReturnType<typeof identity>>
 
-function post(path: string, authorization: string, payload: object, key: string = randomUUID()) {
-  return app.inject({ method: 'POST', url: '/v1' + path, headers: { authorization, 'idempotency-key': key }, payload })
+function postRequest(path: string, authorization: string, payload: object, key: string = randomUUID()) {
+  return { method: 'POST' as const, url: '/v1' + path, headers: { authorization, 'idempotency-key': key }, payload }
+}
+function post(...args: Parameters<typeof postRequest>) {
+  return app.inject(postRequest(...args))
 }
 function get(path: string, authorization: string) {
   return app.inject({ method: 'GET', url: '/v1' + path, headers: { authorization } })
 }
-function body(response: { statusCode: number, body: string, json: () => any }, status: number) {
+type Response = { statusCode: number, body: string }
+function body(response: Response, status: number) {
   assert.equal(response.statusCode, status, response.body)
-  return response.json()
+  return JSON.parse(response.body)
+}
+
+function isolatedPost(t: TestContext, request: ReturnType<typeof postRequest>, onStart?: () => void) {
+  const script = `
+    import { buildApp } from ${JSON.stringify(new URL('../src/app.ts', import.meta.url).href)}
+    import { db } from ${JSON.stringify(new URL('../src/shared.ts', import.meta.url).href)}
+    const app = await buildApp()
+    app.addHook('preHandler', (_request, _reply, done) => {
+      setImmediate(() => process.send('started'))
+      done()
+    })
+    const { statusCode, body } = await app.inject(JSON.parse(process.argv[1]))
+    await app.close()
+    db.end()
+    process.send({ statusCode, body })
+  `
+  return new Promise<Response>((resolve, reject) => {
+    const child = spawn(process.execPath, ['--input-type=module', '--eval', script, JSON.stringify(request)], {
+      stdio: ['ignore', 'ignore', 'inherit', 'ipc'], signal: t.signal,
+    })
+    let response: Response | undefined
+    child.on('message', message => {
+      if (message === 'started') onStart?.()
+      else response = message as Response
+    })
+    child.once('error', reject)
+    child.once('close', code => {
+      if (code === 0 && response) resolve(response)
+      else reject(new Error(`Isolated request exited with code ${code}`))
+    })
+  })
 }
 
 before(async () => {
-  await admin.query(`CREATE SCHEMA "${schema}"`)
-  const dir = new URL('../migrations/', import.meta.url)
-  for (const file of (await readdir(dir)).filter(file => file.endsWith('.sql')).sort()) {
-    await db.query(await readFile(new URL(file, dir), 'utf8'))
-  }
   app = await buildApp()
 })
 
 after(async () => {
   await app?.close()
-  await db.end()
-  try { await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`) }
-  finally { await admin.end() }
+  db.end()
 })
 
 async function listing(seller: Identity) {
@@ -80,43 +103,49 @@ function decide(id: string, auth: string, offerRevision: number, decision = 'yes
   return post(`/approvals/${id}/decision`, auth, { offerRevision, decision }, key)
 }
 
-test('two reservations contend for one locked item, decline releases it, and retried yes creates one deal', async () => {
+test('two processes contend for one hold, and decline and approval retries survive process exit', { timeout: 15000 }, async t => {
   const [seller, a, b] = await Promise.all([identity('seller'), identity('buyer'), identity('buyer')])
   const listingId = await listing(seller)
   const buyers = [a, b]
   const negotiations = await Promise.all(buyers.map(buyer => negotiate(listingId, buyer)))
   const offers = await Promise.all(negotiations.map(async n => body(await firm(n.id, seller), 201)))
 
-  // Hold the item until both requests are actually waiting in PostgreSQL.
-  const lock = await db.connect()
-  let pending
+  // An independent connection holds the SQLite write lock until both requests start.
+  assert.ok(process.env.SQLITE_PATH)
+  const lock = new DatabaseSync(process.env.SQLITE_PATH)
+  lock.exec('BEGIN IMMEDIATE')
+  const started = Promise.withResolvers<void>()
+  let waiting = 0
+  const pending = Promise.all(buyers.map((buyer, i) => {
+    const offer = offers[i]
+    return isolatedPost(t, postRequest(`/negotiations/${offer.negotiationId}/approvals`, buyer.agent, {
+      offerId: offer.id, offerRevision: offer.revision,
+    }), () => {
+      if (++waiting === buyers.length) started.resolve()
+    })
+  }))
   try {
-    await lock.query('BEGIN')
-    await lock.query('SELECT id FROM listings WHERE id = $1 FOR UPDATE', [listingId])
-    const { rows: [{ pid }] } = await lock.query('SELECT pg_backend_pid() AS pid')
-    pending = Promise.all(buyers.map((buyer, i) => reserve(offers[i], buyer)))
-    const deadline = Date.now() + 10000
-    while (true) {
-      const { rows: [waiters] } = await db.query(`WITH RECURSIVE blocked(pid) AS (
-        SELECT $1::int UNION SELECT s.pid FROM pg_stat_activity s JOIN blocked b
-        ON b.pid = ANY(pg_blocking_pids(s.pid))
-      ) SELECT count(*)::int AS count FROM blocked WHERE pid <> $1`, [pid])
-      if (waiters.count >= 2) break
-      assert.ok(Date.now() < deadline, 'both reservation transactions must reach the item lock')
-      await delay(10)
+    await Promise.race([started.promise, pending.then(() => assert.fail('Reservations completed while the write lock was held'))])
+    for (const buyer of buyers) {
+      assert.deepEqual(body(await get('/workspace', buyer.user), 200).approvals, [])
     }
   } finally {
-    await lock.query('ROLLBACK')
-    lock.release()
+    lock.close()
   }
   const responses = await pending
   assert.deepEqual(responses.map(r => r.statusCode).sort(), [201, 409])
   const winner = responses.findIndex(r => r.statusCode === 201)
   const loser = 1 - winner
-  const first = responses[winner].json()
+  const first = body(responses[winner], 201)
+  const { rows: holds } = db.query('SELECT id FROM approvals WHERE listing_id = $1', [listingId])
+  assert.deepEqual(holds.map(row => row.id), [first.id])
   assert.equal((await decide(first.id, buyers[winner].agent, 1)).statusCode, 403)
   assert.equal((await decide(first.id, buyers[loser].user, 1)).statusCode, 404)
-  assert.equal(body(await decide(first.id, buyers[winner].user, 1, 'no'), 200).status, 'declined')
+  const declined = body(await isolatedPost(t, postRequest(`/approvals/${first.id}/decision`, buyers[winner].user, {
+    offerRevision: 1, decision: 'no',
+  })), 200)
+  assert.equal(declined.status, 'declined')
+  assert.deepEqual(body(await decide(first.id, buyers[winner].user, 1, 'no'), 200), declined)
   assert.equal((await decide(first.id, buyers[winner].user, 1)).statusCode, 409)
 
   const approvedBy = buyers[loser].user
@@ -128,19 +157,22 @@ test('two reservations contend for one locked item, decline releases it, and ret
   assert.equal(hold.conditions, 'Shade included')
   assert.deepEqual(hold.decisionChannels, ['app'])
   const key = randomUUID()
-  const results = await Promise.all([key, key, randomUUID()].map(k => decide(hold.id, approvedBy, 1, 'yes', k)))
+  const results = await Promise.all([key, key, randomUUID()].map(k =>
+    isolatedPost(t, postRequest(`/approvals/${hold.id}/decision`, approvedBy, { offerRevision: 1, decision: 'yes' }, k))))
   const [accepted, retry, duplicate] = results.map(r => body(r, 200))
   assert.equal(accepted.status, 'approved')
   assert.ok(accepted.dealId)
   assert.equal(accepted.decisionSource, 'app')
-  assert.ok(accepted.decidedAt)
+  assert.equal(new Date(accepted.decidedAt).toISOString(), accepted.decidedAt)
   assert.deepEqual(retry, accepted)
   assert.deepEqual(duplicate, accepted)
+  assert.deepEqual(body(await decide(hold.id, approvedBy, 1, 'yes', key), 200), accepted)
   assert.equal((await decide(hold.id, approvedBy, 1, 'no')).statusCode, 409)
   assert.equal((await db.query('SELECT id FROM deals WHERE listing_id = $1', [listingId])).rowCount, 1)
   assert.equal((await db.query('SELECT status FROM listings WHERE id = $1', [listingId])).rows[0].status, 'sold')
   for (const auth of [seller.agent, approvedBy]) {
     const deal = body(await get('/deals/' + accepted.dealId, auth), 200)
+    assert.equal(deal.approvedAt, accepted.decidedAt)
     for (const term of ['offerRevision', 'offerId', 'itemTitle', 'listingRevision', 'amountMinor', 'currency', 'conditions', 'expiresAt']) {
       assert.equal(deal[term], hold[term])
     }
@@ -171,7 +203,7 @@ test('changed listing or offer requires fresh consent, and expiry releases a com
   const rivalHold = body(await reserve(rivalOffer, other), 201)
   assert.equal(rivalHold.itemTitle, 'Blue desk lamp')
   // Advance just this offer past its deadline without sleeping or relying on system clock scheduling.
-  await db.query("UPDATE offers SET expires_at = clock_timestamp() - interval '1 second' WHERE id = $1", [rivalOffer.id])
+  await db.query("UPDATE offers SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 second') WHERE id = $1", [rivalOffer.id])
   assert.equal(body(await get('/approvals/' + rivalHold.id, other.agent), 200).status, 'expired')
   assert.equal(body(await get('/workspace', other.user), 200).approvals[0].status, 'expired')
   assert.equal((await decide(rivalHold.id, other.user, 1)).statusCode, 410)
@@ -195,6 +227,7 @@ test('private bargaining limits, participant-only reads, and immutable offer his
   assert.equal((await post(path + '/offers', buyer.agent, { ...bid, amountMinor: 13100 })).statusCode, 409)
   assert.equal((await firm(n.id, seller, 0, 8100)).statusCode, 409)
   const proposal = body(await post(path + '/offers', buyer.agent, bid), 201)
+  assert.equal(new Date(proposal.expiresAt).toISOString(), proposal.expiresAt)
   assert.equal((await reserve(proposal, buyer)).statusCode, 409)
   const aboveBudget = body(await firm(n.id, seller, 1, 13200), 201)
   assert.equal((await reserve(aboveBudget, buyer)).statusCode, 409)
@@ -212,10 +245,20 @@ test('private bargaining limits, participant-only reads, and immutable offer his
     assert.equal(lastPage.nextCursor, null)
     assert.doesNotMatch(JSON.stringify({ visible, firstPage, lastPage }), /budget|floor|:(?:8200|13000)[,}]/i)
   }
-  const withinBudget = body(await firm(n.id, seller, 2), 201)
+  const terms = { kind: 'firm', expectedRevision: 2, amountMinor: 11300, currency: 'MYR' }
+  assert.equal((await post(path + '/offers', seller.agent, { ...terms, expiresAt: '2000-01-01T07:30:00+08:00' })).statusCode, 410)
+  const withinBudget = body(await post(path + '/offers', seller.agent, {
+    ...terms, expiresAt: '2099-01-01T07:30:00.123456+08:00',
+  }), 201)
+  assert.equal(withinBudget.expiresAt, '2098-12-31T23:30:00.123Z')
   const hold = body(await reserve(withinBudget, buyer), 201)
+  assert.equal(hold.expiresAt, withinBudget.expiresAt)
   assert.equal((await get('/approvals/' + hold.id, seller.user)).statusCode, 404)
   assert.equal((await get('/approvals/' + hold.id, outsider.agent)).statusCode, 404)
+  await db.query('UPDATE buyer_requests SET budget_minor = 11000 WHERE id = $1', [n.buyerRequestId])
+  assert.equal((await decide(hold.id, buyer.user, withinBudget.revision)).statusCode, 409)
+  assert.deepEqual(body(await get('/approvals/' + hold.id, buyer.user), 200), hold)
+  assert.equal((await db.query('SELECT id FROM deals WHERE listing_id = $1', [listingId])).rowCount, 0)
 })
 
 test('workspace exposes only human-owned summaries and prioritizes pending approvals', async () => {
@@ -249,7 +292,7 @@ test('workspace exposes only human-owned summaries and prioritizes pending appro
     assert.deepEqual(body(await get('/workspace', auth), 200), { role, approvals: [], deals: [], listings: [] })
   }
   // Even a credential with an explicit workspace scope cannot stand in for a human.
-  await db.query("UPDATE credentials SET scopes = array_append(scopes, 'workspace:read') WHERE kind = 'agent' AND user_id IN ($1, $2)", [buyer.id, seller.id])
+  await db.query("UPDATE credentials SET scopes = json_insert(scopes, '$[#]', 'workspace:read') WHERE kind = 'agent' AND user_id IN ($1, $2)", [buyer.id, seller.id])
   for (const token of [buyer.agent, seller.agent]) {
     assert.equal(body(await get('/workspace', token), 403).code, 'FORBIDDEN')
   }
@@ -259,8 +302,9 @@ test('workspace exposes only human-owned summaries and prioritizes pending appro
 
 test('workspace caps seller listings with a stable order', async () => {
   const seller = await identity('seller')
-  const { rows } = await db.query(`INSERT INTO listings (seller_id, title, asking_minor, floor_minor)
-    SELECT $1, 'Desk lamp', 100, 80 FROM generate_series(1, 51) RETURNING id`, [seller.id])
+  const { rows } = db.query(`WITH RECURSIVE numbers(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM numbers WHERE n < 51)
+    INSERT INTO listings (seller_id, title, asking_minor, floor_minor)
+    SELECT $1, 'Desk lamp', 100, 80 FROM numbers RETURNING id`, [seller.id])
   const summary = body(await get('/workspace', seller.user), 200)
   assert.deepEqual(summary.listings.map((l: { id: string }) => l.id), rows.map(l => l.id).sort().slice(0, 50))
 })
