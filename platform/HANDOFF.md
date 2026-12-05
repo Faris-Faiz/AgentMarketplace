@@ -8,6 +8,14 @@ Fastify serves role-scoped REST endpoints from a durable SQLite database. Next.j
 
 A clean copy passed eight platform tests, three web tests, TypeScript checks and the production web build on Node 24.16.0. The SQLite browser rehearsal used separate buyer and seller sessions and a script acting as the two agents. It verified an RM149 budget, rejection of a stale offer, approval at RM129, booking and both calendar downloads. Re-run the checks after changes. The audit found 30 of 67 specified operations present, including partial implementations. [Spec coverage](SPEC-COVERAGE.md) · [Engineering spec](../Marketplace%20Agent%20Platform%20Spec.md) · [Product idea](../IDEA.md)
 
+## Local seller integration check
+
+The local branch `integration/seller-platform-local` merges seller commit `5289125` with platform commit `be4fc07` without conflicts. Its 9 seller, 8 platform and 3 web tests passed, as did platform type checking and the web production build.
+
+An HTTP check ran both services against isolated demo data with offline model responses. Fastify matched the standing lamp and opened a negotiation. The seller quoted RM150 for its own headphones but returned `listing_not_found` for the platform lamp ID. Fastify returned HTTP 404 for the seller-issued offer ID, and the negotiation history contained only the buyer proposal.
+
+For the next seller test, pass the platform negotiation ID to the seller, read the listing with its scoped platform credential and post the firm offer to that negotiation. Use the resulting platform offer ID for buyer approval. After approval, the seller needs the platform deal ID and seller-authorized slots to propose meetup options. The standalone seller fixture currently owns its own IDs and receipts.
+
 ## Ownership and next decisions
 
 1. **Platform — shared staging.** Run one Fastify API on a persistent local volume and point the web app and both harnesses at it. Set `SQLITE_PATH` to the database file on that volume and `PLATFORM_URL` on the web server. Verify restart persistence and restore a backup to a separate file before relying on the host. The previous local PostgreSQL source was retained at cutover. [Deployment](README.md#deploy-with-sqlite) · [Legacy data import](db/IMPORT.md)
