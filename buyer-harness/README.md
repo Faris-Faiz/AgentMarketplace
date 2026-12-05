@@ -6,31 +6,30 @@ After approval, the harness tells the seller agent about the deal and requests m
 
 ## Run locally
 
-Use Node.js 22 or later and a PostgreSQL database. The harness creates its queue, step checkpoint, and peer context tables at startup. Use a database role that can create those tables. It also needs a running platform API and at least one configured seller peer to negotiate.
+Use Node.js 22.9 or later (Node 24 for the full stack) and a PostgreSQL database. The harness creates its queue, step checkpoint, and peer context tables at startup. Use a database role that can create those tables. It also needs a running platform API and at least one configured seller peer to negotiate.
 
 From `buyer-harness/`:
 
 ```sh
-cp .env.example .env
 npm ci
 npm run check
 npm run build
-node --env-file=.env dist/index.js
+npm start
 ```
 
-Paste your OpenAI API key into `OPENAI_API_KEY` in `.env` and fill in the platform, database, and seller settings before starting. Git ignores `.env`. You can also inject these settings into the service environment and run `npm start`.
+For local configuration, copy the repository root `.env.example` to `.env` and follow the [shared worker setup](../platform/HARNESS.md#wire-the-two-workers). You can also inject these settings into the service environment and run `npm start`.
 
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | PostgreSQL connection string for the buyer queue and checkpoints |
 | `PLATFORM_ORIGIN` | Platform origin, for example `http://localhost:3001` |
-| `PLATFORM_TOKEN` | Scoped bearer token for REST. The platform enforces buyer delegation, tenant and participant boundaries |
+| `BUYER_PLATFORM_TOKEN` | Scoped bearer token for REST. The platform enforces buyer delegation, tenant and participant boundaries |
 | `DISPATCHER_TOKEN` | Bearer token the platform dispatcher presents to the buyer's job and A2A routes |
-| `BUYER_ORIGIN` | Buyer origin advertised in the Agent Card, for example `http://localhost:3000` |
-| `SELLER_PEERS` | JSON map from platform seller agent ID to trusted A2A endpoint and delegated bearer token, shaped as `{"seller_1":{"endpoint":"http://localhost:3002/a2a","token":"<seller bearer token>"}}` |
+| `BUYER_ORIGIN` | Buyer origin advertised in the Agent Card, for example `http://127.0.0.1:4300` |
+| `SELLER_PEERS` | JSON map from platform seller agent ID to trusted A2A endpoint and delegated bearer token, shaped as `{"seller_1":{"endpoint":"http://127.0.0.1:4310/a2a","token":"<seller bearer token>"}}` |
 | `OPENAI_API_KEY` | API key for intent verification and semantic ranking |
 | `OPENAI_MODEL` | Responses API model for verification and ranking, defaults to `gpt-4o-mini` |
-| `PORT` | Listener port, defaults to `3000` |
+| `BUYER_PORT` | Listener port, defaults to `4300` |
 
 Bearer tokens must be at least 24 characters. Use HTTPS for deployed origins and peer endpoints. HTTP is supported for loopback development. Keep each deployment's platform credential and seller peer map aligned with the dispatcher's tenant scope.
 
@@ -76,6 +75,6 @@ The platform queues an eligible approval call after committing the reservation. 
 
 This demo runs one synthetic approval for a folding chair at RM130, payable in cash at pickup. It holds the call and decision in memory until the process exits. Use a Twilio-verified test recipient. The demo prints a six-digit keypad code in the local terminal and asks you to press Enter before it calls.
 
-From this directory, build with `npm run build`. Forward a public HTTPS URL to `http://127.0.0.1:43179` (for example with `ngrok http http://127.0.0.1:43179 --inspect=false`). Set `VOICE_DEMO_ORIGIN` to that HTTPS origin. Supply `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_TO_NUMBER`, and `OPENAI_API_KEY` in the environment or local `.env`. Run `node --env-file=.env dist/run-voice-demo.js`. Stop the tunnel when finished.
+From this directory, build with `npm run build`. Forward a public HTTPS URL to `http://127.0.0.1:43179` (for example with `ngrok http http://127.0.0.1:43179 --inspect=false`). Set `VOICE_DEMO_ORIGIN` to that HTTPS origin. Supply `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_TO_NUMBER`, and `OPENAI_API_KEY` in the environment or root `.env`. Run `npm run demo:voice`. Stop the tunnel when finished.
 
 Twilio sends signed form callbacks for the bound call. After code verification, the demo reads the exact offer and accepts spoken yes/no or keypad 1/2. A caller can ask about pickup, price, or condition. OpenAI classifies the question and the service reads a fixed answer from the sample terms. Ambiguous input prompts one clarification. The terminal reports the demo decision separately from the call delivery status. Running `npm test` exercises the webhook with synthetic signed requests.

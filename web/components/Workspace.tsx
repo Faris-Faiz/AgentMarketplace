@@ -12,10 +12,9 @@ type Identity = {
 }
 const sections = {
   buyer: [
-    ['overview', 'Overview', '⌂'],
-    ['requests', 'My requests', '◫'],
-    ['new-request', 'New request', '＋'],
-    ['approvals', 'Approvals', '✓'],
+    ['overview', 'Chat', '✎'],
+    ['pod', 'Agent pod', '◉'],
+    ['requests', 'Requests', '◫'],
     ['meetups', 'Meetups', '◷'],
   ],
   seller: [
@@ -77,13 +76,16 @@ export function Workspace() {
 
   async function login(event: React.FormEvent) {
     event.preventDefault()
+    await signIn({ sessionToken: token.trim() })
+  }
+  async function signIn(credentials: { sessionToken: string } | { demoRole: 'buyer' | 'seller' }) {
     setBusy(true)
     setError('')
     try {
       const response = await fetch('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionToken: token.trim() }),
+        body: JSON.stringify(credentials),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.message || 'Sign in failed.')
@@ -125,6 +127,11 @@ export function Workspace() {
             <p className="intro">Give your agent a buying brief or list something for sale. Review the final terms before a purchase goes ahead.</p>
             <form className="session-form" onSubmit={login}>
               <h2>Workspace sign-in</h2>
+              <div className="role-buttons">
+                <button type="button" className="button" disabled={busy} onClick={() => signIn({ demoRole: 'buyer' })}>Log in as buyer</button>
+                <button type="button" className="button secondary" disabled={busy} onClick={() => signIn({ demoRole: 'seller' })}>Log in as seller</button>
+              </div>
+              <p className="hint">Or paste a session token:</p>
               <label className="field" htmlFor="session-token">Demo session token</label>
               <input
                 id="session-token"
@@ -161,7 +168,7 @@ export function Workspace() {
     )
 
   const links = sections[identity.role]
-  const active = links.some(([id]) => id === section) ? section : 'overview'
+  const active = links.some(([id]) => id === section) || (identity.role === 'buyer' && section === 'approvals') ? section : 'overview'
   const primary = identity.role === 'buyer' ? 'new-request' : 'new-listing'
   return (
     <div className="app-shell">
@@ -201,21 +208,19 @@ export function Workspace() {
       </aside>
       <main className="main">
         <div className="main-inner">
-          {active === 'overview' && (
+          {active === 'overview' && identity.role === 'seller' && (
             <section className="hero">
               <div className="hero-copy">
-                <h1>{identity.role === 'buyer' ? 'Your buying desk' : 'Your selling desk'}</h1>
+                <h1>Your selling desk</h1>
                 <p>
-                  {identity.role === 'buyer'
-                    ? 'Set your budget, review the exact offer, and choose where to meet.'
-                    : 'Set your asking price, publish listings, and share times to meet.'}
+                  {'Set your asking price, publish listings, and share times to meet.'}
                 </p>
                 <button
                   className="button hero-button"
                   onClick={() => navigate(primary)}
                 >
                   <span aria-hidden="true">＋</span>{' '}
-                  {identity.role === 'buyer' ? 'New request' : 'New listing'}
+                  New listing
                 </button>
               </div>
               <img src="/market-handoff.webp" alt="" className="hero-art" width="1200" height="800" />

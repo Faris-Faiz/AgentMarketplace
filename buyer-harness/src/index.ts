@@ -16,12 +16,12 @@ const endpoint = z.url().transform(value => new URL(value)).refine(url =>
 const config = z.object({
   DATABASE_URL: z.string().min(1),
   PLATFORM_ORIGIN: endpoint,
-  PLATFORM_TOKEN: token,
+  BUYER_PLATFORM_TOKEN: token,
   DISPATCHER_TOKEN: token,
   BUYER_ORIGIN: endpoint,
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().default("gpt-4o-mini"),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  BUYER_PORT: z.coerce.number().int().min(1).max(65535).default(4300),
   SELLER_PEERS: z.string().transform((value, ctx) => {
     try {
       return JSON.parse(value) as unknown;
@@ -41,7 +41,7 @@ const env = parsed.data;
 const pool = new pg.Pool({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000 });
 pool.on("error", () => process.stderr.write("Buyer harness lost an idle database connection\n"));
 const store = new Store(pool);
-const platform = new Platform(env.PLATFORM_ORIGIN, env.PLATFORM_TOKEN);
+const platform = new Platform(env.PLATFORM_ORIGIN, env.BUYER_PLATFORM_TOKEN);
 const ai = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: 12_000, maxRetries: 0 });
 const workflow = new Workflow(platform, store, new Map(Object.entries(env.SELLER_PEERS)), ai, env.OPENAI_MODEL);
 const app = Fastify({ bodyLimit: 64 * 1024 });
@@ -134,7 +134,7 @@ app.post("/a2a", async (request, reply) => {
 
 const shutdown = new AbortController();
 await store.initialize();
-await app.listen({ host: "0.0.0.0", port: env.PORT });
+await app.listen({ host: "0.0.0.0", port: env.BUYER_PORT });
 
 async function processJobs() {
   while (!shutdown.signal.aborted) {

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api, ApiError, apiUrl } from '../lib/api'
 import styles from './BuyerWorkspace.module.css'
+import { BuyerChat } from './BuyerChat'
+import { AgentPod } from './AgentPod'
 
 type Page<T> = { items: T[]; nextCursor: string | null }
 type Price = { amountMinor: number; currency: 'MYR' }
@@ -419,6 +421,62 @@ function SlotTime({ slot }: { slot: Slot }) {
   </>
 }
 
+function PaymentPanel({ id, userId, version, refresh }: {
+  id: string
+  userId: string
+  version: number
+  refresh: () => void
+}) {
+  const read = useRead<{ enabled: boolean; status: 'unpaid' | 'pending' | 'paid'; amountMinor: number; currency: 'MYR' }>(
+    `/v1/deals/${id}/payment`, version)
+  const write = useWrite(userId, refresh)
+  const [redirecting, setRedirecting] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const verified = useRef(false)
+
+  // Returning from Stripe Checkout: ask the platform to confirm the payment with Stripe.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (verified.current || params.get('paid')?.toLowerCase() !== id.toLowerCase()) return
+    verified.current = true
+    setChecking(true)
+    api(`/v1/deals/${id}/payment/verify`, { method: 'POST', headers: { 'Idempotency-Key': Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('') } })
+      .catch(() => undefined)
+      .finally(() => {
+        const url = new URL(window.location.href)
+        for (const name of ['paid', 'session_id', 'payCanceled']) url.searchParams.delete(name)
+        window.history.replaceState(window.history.state, '', url)
+        setChecking(false)
+        refresh()
+      })
+  }, [id, refresh])
+
+  async function pay() {
+    const session = await write.post<{ url: string | null }>(`/v1/deals/${id}/payment-session`, {})
+    if (session?.url) {
+      setRedirecting(true)
+      window.location.assign(session.url)
+    }
+  }
+
+  return <article className="card">
+    <ReadResult read={read} loading="Checking payment…">
+      {payment => !payment.enabled ? <p className="muted">Payment is arranged at the meetup.</p> : payment.status === 'paid' ? (
+        <p className="status" role="status">Paid {money(payment.amountMinor, payment.currency)} — thank you.</p>
+      ) : <>
+        <h3>Pay securely</h3>
+        <p>Pay {money(payment.amountMinor, payment.currency)} by card or ChatGPT Wallet on Stripe’s checkout page. We never see your card details.</p>
+        <button type="button" className="button" disabled={write.busy || redirecting || checking} onClick={pay}>
+          {checking ? 'Confirming payment…' : redirecting ? 'Opening checkout…' : `Pay ${money(payment.amountMinor, payment.currency)}`}
+        </button>
+        {new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).has('payCanceled') &&
+          <p className="muted">Checkout was canceled. You can try again whenever you’re ready.</p>}
+      </>}
+    </ReadResult>
+    <WriteFeedback {...write} />
+  </article>
+}
+
 function MeetupPanel({ id, userId, version, refresh, keepSelected }: {
   id: string
   userId: string
@@ -544,6 +602,26 @@ export function BuyerWorkspace({ section, onNavigate }: {
       const overview = section === 'overview'
       const activeApproval = (overview ? overviewId : approvalId) ?? approval?.id
       const activeDeal = dealId ?? snapshot?.deals[0]?.id
+
+      if (section === 'pod') return <AgentPod />
+
+      if (overview) {
+        const others = snapshot?.approvals.filter(item => item.status === 'pending') ?? []
+        return <section className={`panel ${styles.section}`}>
+          <div className={styles.heading}>
+            <h2 className="section-title">Chat with your agent</h2>
+          </div>
+          {others.length > 0 && <button type="button" className="button secondary" onClick={() => onNavigate('approvals')}>
+            {others.length} {others.length === 1 ? 'offer is' : 'offers are'} waiting for your decision
+          </button>}
+          <BuyerChat userId={identity.userId} refresh={refresh} openPod={() => onNavigate('pod')}
+            renderOffer={id => <ApprovalPanel id={id} userId={identity.userId} version={version} refresh={refresh}
+              openDeal={() => undefined} keepSelected={() => undefined} />}
+            renderPayment={id => <PaymentPanel id={id} userId={identity.userId} version={version} refresh={refresh} />}
+            renderMeetup={id => <MeetupPanel id={id} userId={identity.userId} version={version} refresh={refresh}
+              keepSelected={() => undefined} />} />
+        </section>
+      }
 
       return <section className={`panel ${styles.section}`}>
         <div className={styles.heading}>

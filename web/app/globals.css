@@ -322,3 +322,8 @@ input::placeholder { color: #647688; }
   .hero { grid-template-columns: 1fr; }
   .hero-art { max-height: 136px; min-height: 0; object-position: center 56%; }
 }
+
+.session-form .role-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+.session-form .role-buttons .button { margin: 0; }
+
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

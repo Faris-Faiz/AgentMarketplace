@@ -3,9 +3,9 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "dev": "node next-cli.mjs dev",
+    "build": "node next-cli.mjs build",
+    "start": "node next-cli.mjs start",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
