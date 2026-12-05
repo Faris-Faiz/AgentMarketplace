@@ -4,6 +4,8 @@ The local first transaction runs from a published listing through a buyer reques
 
 Building a buyer or seller worker? Start with the [harness integration guide](HARNESS.md) for role permissions, peer handoffs, offer revisions and retry behavior.
 
+The [specification coverage review](SPEC-COVERAGE.md) maps the implemented flows and remaining work to the hackathon acceptance criteria.
+
 ## Start locally
 
 Use Node 24 and Docker Compose. From `platform/` run:
