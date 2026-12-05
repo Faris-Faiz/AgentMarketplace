@@ -67,3 +67,11 @@ Each configured seller accepts buyer messages for `listing.question`, `offer.pro
 ## Twilio approval
 
 The platform queues an eligible approval call after committing the reservation. The platform voice gateway uses Twilio Programmable Voice and bidirectional Media Streams to connect the human buyer to OpenAI Realtime. It verifies the one-time code shown in the signed-in app, reads back the exact offer terms, and submits the decision against the bound call, offer revision, and active hold. Unanswered, ambiguous, or failed calls fall back to the pending decision in the app until expiry. Phone enrollment uses Twilio Verify. Configure Twilio and the Realtime credentials in the platform voice service.
+
+## Standalone phone approval demo
+
+This demo runs one synthetic approval for a folding chair at RM130, payable in cash at pickup. It holds the call and decision in memory until the process exits. Use a Twilio-verified test recipient. The demo prints a six-digit keypad code in the local terminal and asks you to press Enter before it calls.
+
+From this directory, build with `npm run build`. Forward a public HTTPS URL to `http://127.0.0.1:43179` (for example with `ngrok http http://127.0.0.1:43179 --inspect=false`). Set `VOICE_DEMO_ORIGIN` to that HTTPS origin. Supply `TWILIO_ACCOUNT_SID`, `TWILIO_API_KEY_SID`, `TWILIO_API_KEY_SECRET`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_TO_NUMBER`, and `OPENAI_API_KEY` in the environment or local `.env`. Run `node --env-file=.env dist/run-voice-demo.js`. Stop the tunnel when finished.
+
+Twilio sends signed form callbacks for the bound call. After code verification, the demo reads the exact offer and accepts spoken yes/no or keypad 1/2. A caller can ask about pickup, price, or condition. OpenAI classifies the question and the service reads a fixed answer from the sample terms. Ambiguous input prompts one clarification. The terminal reports the demo decision separately from the call delivery status. Running `npm test` exercises the webhook with synthetic signed requests.
