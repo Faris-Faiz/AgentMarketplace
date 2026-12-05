@@ -22,17 +22,18 @@ export async function authenticate(request: FastifyRequest) {
 
   const kind = header?.[1]?.toLowerCase() === 'bearer' ? 'agent' : 'user'
   const { rows: [credential] } = await db.query<{
-    user_id: string; role: Actor['role']; scopes: string[]
+    user_id: string; role: Actor['role']; scopes: string
   }>(`SELECT c.user_id, c.scopes, a.role
       FROM credentials c JOIN accounts a ON a.id = c.user_id
-      WHERE c.token_hash = $1 AND c.kind = $2 AND c.expires_at > now()`, [hash(token), kind])
+      WHERE c.token_hash = $1 AND c.kind = $2 AND c.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')`, [hash(token), kind])
   if (!credential) fail(401, 'UNAUTHENTICATED', 'A valid credential is required.')
 
   if (kind === 'agent') {
     const read = request.method === 'GET' || request.method === 'HEAD'
     const group = read || !route.endsWith('/meetup-options') ? route.split('/')[2] : 'meetup-options'
     const scope = `${group}:${read ? 'read' : 'write'}`
-    if (!credential.scopes.includes(scope)) {
+    const scopes: unknown = JSON.parse(credential.scopes)
+    if (!Array.isArray(scopes) || !scopes.includes(scope)) {
       fail(403, 'INSUFFICIENT_SCOPE', 'This agent is not scoped for this operation.')
     }
   }

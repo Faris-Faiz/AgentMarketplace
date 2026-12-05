@@ -3,12 +3,11 @@ import type { FastifyError, FastifyRequest } from 'fastify'
 import swagger from '@fastify/swagger'
 import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod'
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
-import type { PoolClient } from 'pg'
 import { z } from 'zod'
 import { authenticate } from './auth.ts'
 import { registerCatalog } from './catalog.ts'
 import { registerMeetups } from './meetups.ts'
-import { actor, ApiError, db, fail, hash, transaction } from './shared.ts'
+import { actor, ApiError, beginWrite, db, fail, hash, isBusy, transaction } from './shared.ts'
 import { registerTransactions } from './transactions.ts'
 
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
@@ -41,6 +40,11 @@ export async function buildApp({ logger = false } = {}) {
   app.addHook('onRequest', authenticate)
   app.setErrorHandler((cause, request, reply) => {
     const error = (cause instanceof Error ? cause : new Error('Unexpected request failure')) as FastifyError
+    if (isBusy(error)) {
+      return reply.header('Retry-After', '1').code(503).send({
+        code: 'DATABASE_BUSY', message: 'Database is busy. Retry the request.', requestId: request.id,
+      })
+    }
     if (error instanceof ApiError) {
       return reply.code(error.statusCode).send({ code: error.code, message: error.message, requestId: request.id })
     }
@@ -62,13 +66,13 @@ export async function buildApp({ logger = false } = {}) {
     return reply.code(404).send({ code: 'NOT_FOUND', message: 'Route not found.', requestId: request.id })
   })
 
-  const active = new WeakMap<FastifyRequest, { client: PoolClient; key: string }>()
-  async function rollback(request: FastifyRequest) {
+  const active = new WeakMap<FastifyRequest, Awaited<ReturnType<typeof beginWrite>> & { key: string }>()
+  function finish(request: FastifyRequest) {
     const pending = active.get(request)
-    if (!pending) return
-    active.delete(request)
-    const reusable = await pending.client.query('ROLLBACK').then(() => true, () => false)
-    pending.client.release(!reusable)
+    if (pending) {
+      active.delete(request)
+      pending.close()
+    }
   }
 
   app.addHook('onRoute', options => {
@@ -91,18 +95,19 @@ export async function buildApp({ logger = false } = {}) {
       ], (_key, value) => value && typeof value === 'object' && !Array.isArray(value)
         ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
         : value))
-      const client = await db.connect()
-      active.set(request, { client, key: key.data })
+      const write = await beginWrite()
+      const { client } = write
+      active.set(request, { ...write, key: key.data })
+      reply.raw.once('close', () => finish(request))
       try {
-        await client.query('BEGIN')
+        if (reply.raw.destroyed) throw new Error('Client disconnected')
         const id = [identity.userId, identity.kind, key.data]
-        // The unique key makes a concurrent retry wait for this transaction to finish.
-        const claim = await client.query(`INSERT INTO idempotency_records (user_id, actor_kind, key, fingerprint)
+        const claim = client.query(`INSERT INTO idempotency_records (user_id, actor_kind, key, fingerprint)
           VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [...id, fingerprint])
         if (!claim.rowCount) {
-          const { rows: [stored] } = await client.query<StoredResponse>(`SELECT fingerprint, status, content_type, body
+          const { rows: [stored] } = client.query<StoredResponse>(`SELECT fingerprint, status, content_type, body
             FROM idempotency_records WHERE user_id = $1 AND actor_kind = $2 AND key = $3`, id)
-          await rollback(request)
+          finish(request)
           if (stored.fingerprint !== fingerprint) {
             fail(409, 'IDEMPOTENCY_CONFLICT', 'This key was already used with a different request.')
           }
@@ -111,12 +116,8 @@ export async function buildApp({ logger = false } = {}) {
         }
         return await transaction.run(client, () => handler.call(this, request, reply))
       } catch (error) {
-        await rollback(request)
+        finish(request)
         throw error
-      } finally {
-        // Fastify can skip sending a handler result when the caller has disconnected.
-        if (reply.raw.destroyed) await rollback(request)
-        else if (active.has(request)) reply.raw.once('close', () => void rollback(request))
       }
     }
   })
@@ -124,25 +125,21 @@ export async function buildApp({ logger = false } = {}) {
   app.addHook('onSend', async (request, reply, payload) => {
     const pending = active.get(request)
     if (!pending) return payload
-    if (reply.statusCode < 200 || reply.statusCode >= 300) {
-      await rollback(request)
+    if (reply.raw.destroyed || reply.statusCode < 200 || reply.statusCode >= 300) {
+      finish(request)
       return payload
     }
     // Fastify has serialized the result. Commit it with the domain writes before replying.
-    active.delete(request)
     const { client, key } = pending
     try {
       const identity = actor(request)
-      await client.query(`UPDATE idempotency_records SET status = $4, content_type = $5, body = $6
+      client.query(`UPDATE idempotency_records SET status = $4, content_type = $5, body = $6
         WHERE user_id = $1 AND actor_kind = $2 AND key = $3`, [
         identity.userId, identity.kind, key, reply.statusCode, reply.getHeader('content-type') ?? null, payload ?? null,
       ])
-      await client.query('COMMIT')
-      client.release()
-    } catch (error) {
-      const reusable = await client.query('ROLLBACK').then(() => true, () => false)
-      client.release(!reusable)
-      throw error
+      client.exec('COMMIT')
+    } finally {
+      finish(request)
     }
     return payload
   })

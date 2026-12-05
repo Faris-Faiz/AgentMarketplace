@@ -1,25 +1,31 @@
-import { readdir, readFile } from 'node:fs/promises'
+import { readdirSync, readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
 import { db, tx } from '../src/shared.ts'
 
 const directory = new URL('../migrations/', import.meta.url)
 
-try {
-  const files = (await readdir(directory)).filter(file => /^\d+.*\.sql$/.test(file)).sort()
-  await tx(async client => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('marketplace-migrations'))")
-    await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+export async function migrate() {
+  const files = readdirSync(directory).filter(file => /^\d+.*\.sql$/.test(file)).sort()
+  return tx(client => {
+    client.exec(`CREATE TABLE IF NOT EXISTS schema_migrations (
       filename text PRIMARY KEY,
-      applied_at timestamptz NOT NULL DEFAULT now()
-    )`)
-    const applied = await client.query<{ filename: string }>('SELECT filename FROM schema_migrations')
+      applied_at text NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+    ) STRICT`)
+    const applied = client.query<{ filename: string }>('SELECT filename FROM schema_migrations')
     const seen = new Set(applied.rows.map(row => row.filename))
-    for (const file of files) {
-      if (seen.has(file)) continue
-      await client.query(await readFile(new URL(file, directory), 'utf8'))
-      await client.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file])
-      console.log(`Applied ${file}`)
+    const pending = files.filter(file => !seen.has(file))
+    for (const file of pending) {
+      client.exec(readFileSync(new URL(file, directory), 'utf8'))
+      client.query('INSERT INTO schema_migrations (filename) VALUES ($1)', [file])
     }
+    return pending
   })
-} finally {
-  await db.end()
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    for (const file of await migrate()) console.log(`Applied ${file}`)
+  } finally {
+    db.end()
+  }
 }

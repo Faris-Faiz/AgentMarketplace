@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { rename, rm, writeFile } from 'node:fs/promises'
+import { migrate } from './migrate.ts'
 import { demoAgentScopes } from '../src/auth.ts'
 import { db, hash, tx } from '../src/shared.ts'
 
@@ -20,18 +21,18 @@ const destination = new URL('../.demo.json', import.meta.url)
 const staged = new URL(`../.demo.json.${randomBytes(8).toString('hex')}.tmp`, import.meta.url)
 
 try {
+  await migrate()
   const demo = { buyer: credentials[0], seller: credentials[1], listingId, slotId }
   await writeFile(staged, JSON.stringify(demo, null, 2) + '\n', { mode: 0o600, flag: 'wx' })
   await tx(async client => {
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('marketplace-demo-seed'))")
     for (const account of credentials) {
       await client.query('INSERT INTO accounts (id, role, display_name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
         [account.userId, account.role, account.displayName])
       await client.query('INSERT INTO agents (id, user_id, name) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',
         [account.agentId, account.userId, `${account.displayName} Agent`])
       await client.query(`INSERT INTO credentials (token_hash, user_id, kind, scopes, expires_at)
-        VALUES ($1, $2, 'user', '{}', now() + interval '1 day'), ($3, $2, 'agent', $4, now() + interval '1 day')`,
-      [hash(account.sessionToken), account.userId, hash(account.agentToken), account.agentScopes])
+        VALUES ($1, $2, 'user', '[]', strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 day')), ($3, $2, 'agent', $4, strftime('%Y-%m-%dT%H:%M:%fZ','now','+1 day'))`,
+      [hash(account.sessionToken), account.userId, hash(account.agentToken), JSON.stringify(account.agentScopes)])
     }
     const sellerId = credentials[1].userId
     await client.query(`INSERT INTO listings
@@ -39,8 +40,8 @@ try {
       VALUES ($1, $2, 'Standing lamp', 'Working adjustable standing lamp', 'lighting', 'Kuala Lumpur',
         '{"condition":"good"}', 14000, 11500, 'published') ON CONFLICT DO NOTHING`, [listingId, sellerId])
     await client.query(`INSERT INTO slots (id, seller_id, venue, starts_at, ends_at, time_zone)
-      VALUES ($1, $2, 'KL Sentral main concourse', date_trunc('hour', now()) + interval '24 hours',
-        date_trunc('hour', now()) + interval '24 hours 30 minutes', 'Asia/Kuala_Lumpur') ON CONFLICT DO NOTHING`,
+      VALUES ($1, $2, 'KL Sentral main concourse', strftime('%Y-%m-%dT%H:00:00.000Z','now','+1 day'),
+        strftime('%Y-%m-%dT%H:30:00.000Z','now','+1 day'), 'Asia/Kuala_Lumpur') ON CONFLICT DO NOTHING`,
     [slotId, sellerId])
   })
   await rename(staged, destination)

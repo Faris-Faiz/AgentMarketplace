@@ -3,3 +3,8 @@ node_modules/
 .env.*
 .demo.json
 .demo.json.*.tmp
+data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal

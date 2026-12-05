@@ -56,7 +56,11 @@ const requestColumns = `id, buyer_id AS "buyerId", query, budget_minor AS "budge
   'MYR' AS currency, location, attributes`
 const slotColumns = `id, seller_id AS "sellerId", venue, starts_at AS "startsAt", ends_at AS "endsAt",
   time_zone AS "timeZone"`
-type SlotRow = Omit<z.infer<typeof slot>, 'startsAt' | 'endsAt'> & { startsAt: Date; endsAt: Date }
+type Stored<T> = Omit<T, 'attributes'> & { attributes: string }
+
+function decodeAttributes<T extends { attributes: string }>({ attributes: json, ...row }: T) {
+  return { ...row, attributes: JSON.parse(json) as z.infer<typeof attributes> }
+}
 
 function paginate<T extends { id: string }>(rows: T[], limit: number) {
   const items = rows.slice(0, limit)
@@ -68,10 +72,6 @@ function human(identity: ReturnType<typeof actor>, role?: 'buyer' | 'seller') {
     fail(403, 'FORBIDDEN', 'This operation requires an authorized human session.')
   }
   return identity.userId
-}
-
-function slotResponse(row: SlotRow) {
-  return { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() }
 }
 
 function requireOwner(rowCount: number | null, code: string, message: string) {
@@ -107,26 +107,27 @@ export function registerCatalog(app: App) {
     },
   }, async request => {
     const { cursor, limit, query, maxAskingMinor, category, location } = request.query
-    const { rows } = await db.query<z.infer<typeof listing>>(`SELECT ${listingColumns} FROM listings
-      WHERE status = 'published' AND ($1::uuid IS NULL OR id > $1)
-        AND ($2::text IS NULL OR position(lower($2) IN lower(title || ' ' || description)) > 0)
-        AND ($3::integer IS NULL OR asking_minor <= $3)
-        AND ($4::text IS NULL OR lower(category) = lower($4))
-        AND ($5::text IS NULL OR lower(location) = lower($5))
+    const { rows } = await db.query<Stored<z.infer<typeof listing>>>(`SELECT ${listingColumns} FROM listings
+      WHERE status = 'published' AND ($1 IS NULL OR id > $1)
+        AND ($2 IS NULL OR instr(lower(title || ' ' || description), lower($2)) > 0)
+        AND ($3 IS NULL OR asking_minor <= $3)
+        AND ($4 IS NULL OR lower(category) = lower($4))
+        AND ($5 IS NULL OR lower(location) = lower($5))
       ORDER BY id LIMIT $6`, [cursor, query, maxAskingMinor, category, location, limit + 1])
-    return paginate(rows, limit)
+    return paginate(rows.map(decodeAttributes), limit)
   })
 
   app.get('/v1/listings/:listingId', {
     schema: { params: listingParams, response: { 200: visibleListing } },
   }, async request => {
     const { userId } = actor(request)
-    const { rows: [row], rowCount } = await db.query<z.infer<typeof visibleListing>>(`SELECT ${listingColumns},
+    const { rows: [row], rowCount } = await db.query<Stored<z.infer<typeof visibleListing>>>(`SELECT ${listingColumns},
       CASE WHEN seller_id = $2 THEN floor_minor END AS "floorMinor"
       FROM listings WHERE id = $1 AND (status = 'published' OR seller_id = $2)`, [request.params.listingId, userId])
     requireOwner(rowCount, 'LISTING_NOT_FOUND', 'Listing not found.')
-    const { floorMinor, ...details } = row
-    return floorMinor == null ? details : row
+    const decoded = decodeAttributes(row)
+    const { floorMinor, ...details } = decoded
+    return floorMinor == null ? details : decoded
   })
 
   app.post('/v1/listings', {
@@ -140,15 +141,15 @@ export function registerCatalog(app: App) {
     const body = request.body
     if (body.floorMinor > body.askingMinor) fail(400, 'INVALID_PRICE', 'The floor must be at or below the asking price.')
     const created = await tx(async client => {
-      const { rows: [row], rowCount } = await client.query<z.infer<typeof privateListing>>(`INSERT INTO listings
+      const { rows: [row], rowCount } = await client.query<Stored<z.infer<typeof privateListing>>>(`INSERT INTO listings
         (seller_id, title, description, category, location, attributes, asking_minor, floor_minor)
         SELECT $1, $2, $3, $4, $5, $6, $7, $8
         FROM agents WHERE id = $9 AND user_id = $1 RETURNING ${privateColumns}`, [
         sellerId, body.title, body.description ?? '', body.category, body.location,
-        body.attributes ?? {}, body.askingMinor, body.floorMinor, body.agentId,
+        JSON.stringify(body.attributes ?? {}), body.askingMinor, body.floorMinor, body.agentId,
       ])
       requireOwner(rowCount, 'AGENT_NOT_FOUND', 'Agent not found.')
-      return row
+      return decodeAttributes(row)
     })
     return reply.code(201).send(created)
   })
@@ -162,9 +163,10 @@ export function registerCatalog(app: App) {
   }, async request => {
     const sellerId = human(actor(request), 'seller')
     return tx(async client => {
-      const { rows: [old], rowCount } = await client.query<z.infer<typeof privateListing>>(`SELECT ${privateColumns}
-        FROM listings WHERE id = $1 AND seller_id = $2 FOR UPDATE`, [request.params.listingId, sellerId])
+      const { rows: [stored], rowCount } = await client.query<Stored<z.infer<typeof privateListing>>>(`SELECT ${privateColumns}
+        FROM listings WHERE id = $1 AND seller_id = $2`, [request.params.listingId, sellerId])
       requireOwner(rowCount, 'LISTING_NOT_FOUND', 'Listing not found.')
+      const old = decodeAttributes(stored)
       const { expectedRevision: expected, ...updates } = request.body
       if (old.revision !== expected || (old.status !== 'draft' && old.status !== 'published')) {
         fail(409, 'LISTING_CONFLICT', 'Listing state or revision changed.')
@@ -172,11 +174,11 @@ export function registerCatalog(app: App) {
       const next = { ...old, ...updates }
       if (next.floorMinor > next.askingMinor) fail(400, 'INVALID_PRICE', 'The floor must be at or below the asking price.')
       if (!Object.keys(updates).length) return old
-      const { rows: [row] } = await client.query<z.infer<typeof privateListing>>(`UPDATE listings
+      const { rows: [row] } = await client.query<Stored<z.infer<typeof privateListing>>>(`UPDATE listings
         SET title = $2, description = $3, category = $4, location = $5, attributes = $6,
           asking_minor = $7, floor_minor = $8, revision = revision + 1 WHERE id = $1 RETURNING ${privateColumns}`,
-      [old.id, next.title, next.description, next.category, next.location, next.attributes, next.askingMinor, next.floorMinor])
-      return row
+      [old.id, next.title, next.description, next.category, next.location, JSON.stringify(next.attributes), next.askingMinor, next.floorMinor])
+      return decodeAttributes(row)
     })
   })
 
@@ -186,11 +188,11 @@ export function registerCatalog(app: App) {
     const sellerId = human(actor(request), 'seller')
     return tx(async client => {
       const id = request.params.listingId
-      const { rows: [row] } = await client.query<z.infer<typeof privateListing>>(`UPDATE listings
+      const { rows: [row] } = await client.query<Stored<z.infer<typeof privateListing>>>(`UPDATE listings
         SET status = 'published', revision = revision + 1
         WHERE id = $1 AND seller_id = $2 AND status = 'draft' AND revision = $3
         RETURNING ${privateColumns}`, [id, sellerId, request.body.expectedRevision])
-      if (row) return row
+      if (row) return decodeAttributes(row)
       const { rowCount } = await client.query('SELECT 1 FROM listings WHERE id = $1 AND seller_id = $2', [id, sellerId])
       requireOwner(rowCount, 'LISTING_NOT_FOUND', 'Listing not found.')
       fail(409, 'LISTING_CONFLICT', 'Listing state or revision changed.')
@@ -206,10 +208,10 @@ export function registerCatalog(app: App) {
     const buyerId = human(actor(request), 'buyer')
     const body = request.body
     const created = await tx(async client => {
-      const { rows: [row] } = await client.query<z.infer<typeof buyerRequest>>(`INSERT INTO buyer_requests
+      const { rows: [row] } = await client.query<Stored<z.infer<typeof buyerRequest>>>(`INSERT INTO buyer_requests
         (buyer_id, query, budget_minor, location, attributes) VALUES ($1, $2, $3, $4, $5) RETURNING ${requestColumns}`,
-      [buyerId, body.query, body.budgetMinor, body.location, body.attributes ?? {}])
-      return row
+      [buyerId, body.query, body.budgetMinor, body.location, JSON.stringify(body.attributes ?? {})])
+      return decodeAttributes(row)
     })
     return reply.code(201).send(created)
   })
@@ -217,17 +219,17 @@ export function registerCatalog(app: App) {
   app.get('/v1/buyer-requests', { schema: { querystring: page, response: { 200: withPage(buyerRequest) } } }, async request => {
     const buyerId = human(actor(request), 'buyer')
     const { cursor, limit } = request.query
-    const { rows } = await db.query<z.infer<typeof buyerRequest>>(`SELECT ${requestColumns} FROM buyer_requests
-      WHERE buyer_id = $1 AND ($2::uuid IS NULL OR id > $2) ORDER BY id LIMIT $3`, [buyerId, cursor, limit + 1])
-    return paginate(rows, limit)
+    const { rows } = await db.query<Stored<z.infer<typeof buyerRequest>>>(`SELECT ${requestColumns} FROM buyer_requests
+      WHERE buyer_id = $1 AND ($2 IS NULL OR id > $2) ORDER BY id LIMIT $3`, [buyerId, cursor, limit + 1])
+    return paginate(rows.map(decodeAttributes), limit)
   })
 
   async function getBuyerRequest(id: string, identity: ReturnType<typeof actor>) {
     if (identity.role !== 'buyer') fail(403, 'FORBIDDEN', 'This operation requires buyer authorization.')
-    const { rows: [row], rowCount } = await db.query<z.infer<typeof buyerRequest>>(`SELECT ${requestColumns}
+    const { rows: [row], rowCount } = await db.query<Stored<z.infer<typeof buyerRequest>>>(`SELECT ${requestColumns}
       FROM buyer_requests WHERE id = $1 AND buyer_id = $2`, [id, identity.userId])
     requireOwner(rowCount, 'BUYER_REQUEST_NOT_FOUND', 'Buyer request not found.')
-    return row
+    return decodeAttributes(row)
   }
 
   app.get('/v1/buyer-requests/:id', { schema: { params: requestParams, response: { 200: buyerRequest } } },
@@ -238,12 +240,19 @@ export function registerCatalog(app: App) {
   }, async request => {
     const criteria = await getBuyerRequest(request.params.id, actor(request))
     const { cursor, limit } = request.query
-    const { rows } = await db.query<z.infer<typeof listing>>(`SELECT ${listingColumns} FROM listings
-      WHERE status = 'published' AND asking_minor <= $1 AND ($2::uuid IS NULL OR id > $2)
-        AND position(lower($3) IN lower(title || ' ' || description)) > 0
-        AND ($4::text IS NULL OR lower(location) = lower($4)) AND attributes @> $5::jsonb
-      ORDER BY id LIMIT $6`, [criteria.budgetMinor, cursor, criteria.query, criteria.location, criteria.attributes, limit + 1])
-    return paginate(rows, limit)
+    const { rows } = await db.query<Stored<z.infer<typeof listing>>>(`SELECT ${listingColumns} FROM listings
+      WHERE status = 'published' AND asking_minor <= $1 AND ($2 IS NULL OR id > $2)
+        AND instr(lower(title || ' ' || description), lower($3)) > 0
+        AND ($4 IS NULL OR lower(location) = lower($4)) AND NOT EXISTS (
+          SELECT 1 FROM json_each($5) requested WHERE NOT EXISTS (
+            SELECT 1 FROM json_each(listings.attributes) actual
+            WHERE actual.key = requested.key AND actual.value = requested.value
+              AND (actual.type = requested.type OR
+                (actual.type IN ('integer','real') AND requested.type IN ('integer','real')))
+          )
+        )
+      ORDER BY id LIMIT $6`, [criteria.budgetMinor, cursor, criteria.query, criteria.location, JSON.stringify(criteria.attributes), limit + 1])
+    return paginate(rows.map(decodeAttributes), limit)
   })
 
   app.get('/v1/agents/:agentId/meetup-slots', {
@@ -253,9 +262,9 @@ export function registerCatalog(app: App) {
     const { cursor, limit } = request.query
     const { rowCount } = await db.query('SELECT 1 FROM agents WHERE id = $1 AND user_id = $2', [request.params.agentId, sellerId])
     requireOwner(rowCount, 'AGENT_NOT_FOUND', 'Agent not found.')
-    const { rows } = await db.query<SlotRow>(`SELECT ${slotColumns} FROM slots WHERE seller_id = $1
-      AND ($2::uuid IS NULL OR id > $2) ORDER BY id LIMIT $3`, [sellerId, cursor, limit + 1])
-    return paginate(rows.map(slotResponse), limit)
+    const { rows } = await db.query<z.infer<typeof slot>>(`SELECT ${slotColumns} FROM slots WHERE seller_id = $1
+      AND ($2 IS NULL OR id > $2) ORDER BY id LIMIT $3`, [sellerId, cursor, limit + 1])
+    return paginate(rows, limit)
   })
 
   app.post('/v1/agents/:agentId/meetup-slots', {
@@ -265,7 +274,7 @@ export function registerCatalog(app: App) {
     const body = request.body
     const starts = Date.parse(body.startsAt)
     const ends = Date.parse(body.endsAt)
-    if (starts <= Date.now() || ends <= starts) fail(400, 'INVALID_SLOT', 'The slot must start in the future and end after it starts.')
+    if (!(starts > Date.now() && ends > starts)) fail(400, 'INVALID_SLOT', 'The slot must start in the future and end after it starts.')
     try {
       new Intl.DateTimeFormat('en', { timeZone: body.timeZone })
     } catch {
@@ -273,12 +282,12 @@ export function registerCatalog(app: App) {
     }
     if (body.timeZone.startsWith('+') || body.timeZone.startsWith('-')) fail(400, 'INVALID_TIME_ZONE', 'Provide an IANA time zone.')
     const created = await tx(async client => {
-      const { rows: [row], rowCount } = await client.query<SlotRow>(`INSERT INTO slots
+      const { rows: [row], rowCount } = await client.query<z.infer<typeof slot>>(`INSERT INTO slots
         (seller_id, venue, starts_at, ends_at, time_zone)
         SELECT $1, $2, $3, $4, $5 FROM agents WHERE id = $6 AND user_id = $1 RETURNING ${slotColumns}`,
-      [sellerId, body.venue, body.startsAt, body.endsAt, body.timeZone, request.params.agentId])
+      [sellerId, body.venue, new Date(starts).toISOString(), new Date(ends).toISOString(), body.timeZone, request.params.agentId])
       requireOwner(rowCount, 'AGENT_NOT_FOUND', 'Agent not found.')
-      return slotResponse(row)
+      return row
     })
     return reply.code(201).send(created)
   })

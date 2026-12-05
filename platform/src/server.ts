@@ -1,6 +1,8 @@
 import { buildApp } from './app.ts'
+import { migrate } from '../db/migrate.ts'
 import { db } from './shared.ts'
 
+await migrate()
 const app = await buildApp({ logger: true })
 
 async function shutdown() {
