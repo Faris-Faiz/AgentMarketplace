@@ -4,6 +4,8 @@
 
 Main has also integrated the remote buyer chat, seller dashboard, Stripe Checkout and phone approval changes from `3d69d57`. Update the Chrome acceptance test for the current workspace before the next browser rehearsal. The remote test still looks for a seller navigation button named **New listing**, and the current route is **Inventory** → **Add one product**.
 
+On `data-collection`, use the system diagrams and collection plan to agree on the scenarios and record evidence for each run. [System diagrams and collection plan](SYSTEM-DIAGRAMS.md)
+
 ## How the branches came together
 
 The first combined checkout on `platform/irfan` (`00fcaed`, documented in `db57f7a`) brought together the frontend redesign, seller agent and buyer harness. Main then integrated the platform-backed seller and automatic job delivery at `e039b79`. The platform records dispatch events in SQLite and sends them to the buyer worker's authenticated `POST /internal/jobs` endpoint. The worker stores jobs and checkpoints in PostgreSQL. To reproduce the verified purchase, start with the [browser acceptance test](HARNESS.md#run-the-browser-acceptance-test).
