@@ -34,52 +34,6 @@ function usePoll<T>(path: string | null, ms: number): T | undefined {
   return data
 }
 
-function ago(iso: string | null, now: number) {
-  if (!iso) return 'no activity yet'
-  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000))
-  return seconds < 5 ? 'just now' : seconds < 60 ? `${seconds}s ago` : seconds < 3600 ? `${Math.round(seconds / 60)}m ago` : `${Math.round(seconds / 3600)}h ago`
-}
-
-function stage(n: Negotiation) {
-  if (n.status === 'agreed') return { label: 'Deal agreed', tone: 'good' }
-  if (n.status === 'closed') return { label: n.approvalStatus === 'declined' ? 'You declined' : 'Closed', tone: 'idle' }
-  if (n.approvalStatus === 'pending') return { label: 'Offer ready for you', tone: 'attention' }
-  return { label: 'Negotiating', tone: 'live' }
-}
-
-function Trail({ negotiation, onClose }: { negotiation: Negotiation; onClose: () => void }) {
-  const result = usePoll<{ items: AuditEvent[] }>(`/v1/negotiations/${negotiation.id}/events`, 2500)
-  const events = result?.items
-
-  function download() {
-    const blob = new Blob([JSON.stringify({ negotiation, events }, null, 2)], { type: 'application/json' })
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(blob)
-    link.download = `audit-${negotiation.id}.json`
-    link.click()
-    URL.revokeObjectURL(link.href)
-  }
-
-  return <section className={`card ${styles.trail}`} aria-label={`Audit trail for ${negotiation.listingTitle}`}>
-    <header className={styles.trailHeader}>
-      <div>
-        <h3>{negotiation.listingTitle}</h3>
-        <p className="muted">Your agent ↔ {negotiation.sellerName}’s agent · asking {myr(negotiation.askingMinor)}</p>
-      </div>
-      <div className={styles.trailActions}>
-        <button type="button" className="button secondary" onClick={download} disabled={!events}>Export audit (JSON)</button>
-        <button type="button" className="button secondary" onClick={onClose}>Close</button>
-      </div>
-    </header>
-    <ol className={styles.log} role="log" aria-live="polite">
-      {!events && <li className="muted">Loading the conversation…</li>}
-      {events?.length === 0 && <li className="muted">No activity recorded yet.</li>}
-      {events?.map(event => <li key={event.id} className={styles[event.actor]}>{renderEvent(event)}</li>)}
-    </ol>
-    <p className={styles.footnote}>Recorded by the platform. Entries can’t be edited or deleted. Times are {zone}.</p>
-  </section>
-}
-
 function renderEvent(event: AuditEvent) {
   const time = <time dateTime={event.at}>{clock(event.at)}</time>
   const b = event.body
@@ -98,71 +52,73 @@ function renderEvent(event: AuditEvent) {
       <span className={styles.who}>Your agent’s reasoning · only you can see this</span>
       <span>{String(b.text)}</span><small>{time}</small>
     </div>
-    return <>
-      <div className={`${styles.bubble} ${styles.mine}`}>
-        <span className={styles.who}>Your agent · {String(b.topic)}</span>
-        <span>{String(b.text)}</span><small>{time}</small>
+    // The buyer agent's safety checks: what it refused, or what made it careful, in the seller's own words.
+    if (b.topic === 'guardrail' || b.topic === 'caution') {
+      const blocked = b.topic === 'guardrail'
+      const [lead, ...reasons] = String(b.text).split(' • ')
+      return <div className={`${styles.bubble} ${styles.guard}`} data-tone={blocked ? 'blocked' : 'caution'} role="alert">
+        <span className={styles.who}>🛡 Safety guardrail · {blocked ? 'seller blocked' : 'proceeding with care'}</span>
+        <strong>{lead.replace(/\.$/, '')}</strong>
+        {reasons.length > 0 && <ul>{reasons.map(reason => <li key={reason}>{reason.trim()}</li>)}</ul>}
+        <small>{time}</small>
       </div>
-      {b.reply && <div className={`${styles.bubble} ${styles.theirs}`}>
-        <span className={styles.who}>Seller’s agent</span><span>{String(b.reply)}</span>
-      </div>}
-    </>
+    }
+    // The protocol envelopes between the agents ("offer.propose" and the like) only repeat the offers, so the conversation skips them.
+    if (/^(offer|listing|deal|meetup)\./.test(String(b.topic))) return null
+    const seller = event.actor === 'seller_agent'
+    return <div className={`${styles.bubble} ${seller ? styles.theirs : styles.mine}`}>
+      <span className={styles.who}>{seller ? 'Seller’s agent' : 'Your agent'}</span>
+      <span>{String(b.text)}</span><small>{time}</small>
+    </div>
   }
 }
 
-export function NegotiationPanel({ requestId }: { requestId: string }) {
-  // undefined = follow the first negotiation; null = the buyer closed it.
-  const [picked, setPicked] = useState<string | null | undefined>(undefined)
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer) }, [])
+// Follows one negotiation's recorded conversation. Only events after the last one seen are fetched.
+function useEvents(negotiationId: string) {
+  const [events, setEvents] = useState<AuditEvent[] | null>(null)
+  useEffect(() => {
+    setEvents(null)
+    let stopped = false
+    let after = 0
+    const load = async () => {
+      if (document.visibilityState === 'hidden') return
+      try {
+        const { items } = await api<{ items: AuditEvent[] }>(`/v1/negotiations/${negotiationId}/events?after=${after}`)
+        if (stopped) return
+        if (items.length) {
+          after = items[items.length - 1].id
+          setEvents(previous => [...(previous ?? []), ...items])
+        } else setEvents(previous => previous ?? [])
+      } catch { /* keep what we have and try again */ }
+    }
+    void load()
+    const timer = setInterval(load, 2500)
+    return () => { stopped = true; clearInterval(timer) }
+  }, [negotiationId])
+  return events
+}
 
-  const requests = usePoll<{ items: Request[] }>('/v1/buyer-requests', 6000)
-  const request = requests?.items.find(item => item.id === requestId)
+function Conversation({ negotiation, onActivity }: { negotiation: Negotiation; onActivity?: () => void }) {
+  const events = useEvents(negotiation.id)
+  const count = events?.length ?? 0
+  useEffect(() => { if (count) onActivity?.() }, [count, onActivity])
+  return <div className={styles.conversation} role="log" aria-live="polite"
+    aria-label={`Conversation about ${negotiation.listingTitle} with ${negotiation.sellerName}’s agent`}>
+    <p className={styles.system}>Your agent ↔ {negotiation.sellerName}’s agent · {negotiation.listingTitle} · asking {myr(negotiation.askingMinor)}</p>
+    {!events && <p className={styles.system}>Loading the conversation…</p>}
+    {events?.length === 0 && <p className={styles.system}>The agents have not said anything yet.</p>}
+    {events?.map(event => {
+      const line = renderEvent(event)
+      return line && <div key={event.id} className={styles[event.actor]}>{line}</div>
+    })}
+    {negotiation.status === 'open' && events && events.length > 0 && <p className={styles.system} role="status">Agents are talking…</p>}
+  </div>
+}
+
+// Prints the real agent-to-agent conversation for every seller negotiating on this request, live, as chat.
+export function NegotiationFeed({ requestId, onActivity }: { requestId: string; onActivity?: () => void }) {
   const negotiations = usePoll<{ items: Negotiation[] }>(`/v1/buyer-requests/${requestId}/negotiations`, 3000)
-  const matches = usePoll<{ items: unknown[] }>(`/v1/buyer-requests/${requestId}/matches`, 6000)
-  const agents = negotiations?.items ?? []
-  const openId = picked === undefined ? (agents.find(item => item.status === 'open') ?? agents[0])?.id ?? null : picked
-  const setOpenId = setPicked
-  const open = agents.find(item => item.id === openId)
-  const live = agents.filter(item => item.status === 'open').length
-  const best = agents.flatMap(item => item.latestOffer?.actor === 'seller' ? [item.latestOffer.amountMinor] : []).sort((a, b) => a - b)[0]
-
-  if (!request) return <p className="muted">Loading your agents…</p>
-
-  return <section className={styles.pod} aria-label="Negotiations for this request">
-    <article className={`card ${styles.lead}`}>
-      <span className={styles.avatar} aria-hidden="true">◎</span>
-      <div>
-        <h3>Lead agent · “{request.query}”</h3>
-        <p>{!negotiations ? 'Checking in…' : agents.length === 0
-          ? (matches && matches.items.length === 0 ? 'Scanning listings for a match…' : 'Found matches. Briefing negotiators…')
-          : `${agents.length} ${agents.length === 1 ? 'agent' : 'agents'} negotiating (${live} still live)${best ? ` · best seller price ${myr(best)} against your ${myr(request.budgetMinor)} budget` : ''}.`}</p>
-      </div>
-    </article>
-
-    <ul className={styles.grid}>
-      {agents.map(agent => {
-        const s = stage(agent)
-        return <li key={agent.id}>
-          <button type="button" className={`${styles.agent} ${styles[s.tone]}`} aria-pressed={agent.id === openId}
-            onClick={() => setOpenId(agent.id === openId ? null : agent.id)}>
-            <span className={styles.avatar} aria-hidden="true">{agent.sellerName.charAt(0).toUpperCase()}</span>
-            <span className={styles.body}>
-              <strong>{agent.listingTitle}</strong>
-              <span className="muted">vs {agent.sellerName}’s agent</span>
-              <span className={styles.status}><i aria-hidden="true" />{s.label}</span>
-              <span>{agent.latestOffer
-                ? `${agent.latestOffer.actor === 'seller' ? 'Seller' : 'You'} · ${offerLabel[agent.latestOffer.kind]} ${myr(agent.latestOffer.amountMinor)}`
-                : `Asking ${myr(agent.askingMinor)} · no offers yet`}</span>
-              <small>{agent.eventCount} {agent.eventCount === 1 ? 'entry' : 'entries'} · {ago(agent.lastEventAt, now)}</small>
-            </span>
-          </button>
-        </li>
-      })}
-    </ul>
-    {negotiations && agents.length === 0 && <p className="muted">Negotiating agents will appear here as soon as they start talking to sellers.</p>}
-
-    {open ? <Trail key={open.id} negotiation={open} onClose={() => setOpenId(null)} />
-      : agents.length > 0 && <p className="muted">Select an agent to read its full conversation with the seller.</p>}
-  </section>
+  const items = negotiations?.items ?? []
+  if (negotiations && items.length === 0) return <p className={styles.system}>Waiting for your agent to start talking to sellers…</p>
+  return <>{items.map(item => <Conversation key={item.id} negotiation={item} onActivity={onActivity} />)}</>
 }

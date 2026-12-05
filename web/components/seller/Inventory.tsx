@@ -137,7 +137,7 @@ export function Inventory({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
           <td><div className={styles.row}>
             {item.status === 'draft' && <button type="button" className="button secondary" disabled={publishing === item.id}
               onClick={() => void publish(item)}>Publish</button>}
-            <button type="button" className="button secondary" disabled={deleting === item.id}
+            <button type="button" className={styles.quietDanger} disabled={deleting === item.id}
               aria-label={`Delete ${item.title}`} onClick={() => void remove(item)}>Delete</button>
           </div></td>
         </tr>)}</tbody>

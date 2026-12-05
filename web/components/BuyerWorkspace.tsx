@@ -6,7 +6,6 @@ import { api, ApiError, apiUrl } from '../lib/api'
 import styles from './BuyerWorkspace.module.css'
 import { BuyerChat } from './BuyerChat'
 
-type Page<T> = { items: T[]; nextCursor: string | null }
 type Price = { amountMinor: number; currency: 'MYR' }
 type Approval = Price & {
   id: string
@@ -21,21 +20,6 @@ type Approval = Price & {
 type ApprovalDetail = Approval & { decisionChannels: 'app'[]; decidedAt: string | null }
 type Deal = Price & { id: string; itemTitle: string; meetupId: string | null }
 type Workspace = { role: 'buyer' | 'seller'; approvals: Approval[]; deals: Deal[] }
-type BuyerRequest = {
-  id: string
-  query: string
-  budgetMinor: number
-  currency: 'MYR'
-  location: string | null
-  attributes: Record<string, string | number | boolean>
-}
-type Match = {
-  id: string
-  title: string
-  location: string | null
-  currency: 'MYR'
-  askingMinor: number
-}
 type Slot = { slotId: string; venue: string; timeZone: string; startsAt: string; endsAt: string }
 type MeetupOptions = { slots: Slot[]; expiresAt: string | null }
 type Meetup = Slot & { id: string; status: 'confirmed' | 'canceled' }
@@ -263,182 +247,6 @@ function ApprovalPanel({ id, userId, version, refresh, keepSelected }: {
   </article>
 }
 
-function NewRequest({ userId, refresh, openRequest }: {
-  userId: string
-  refresh: () => void
-  openRequest: (id: string) => void
-}) {
-  const write = useWrite(userId, refresh)
-  const [validation, setValidation] = useState<string>()
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const fields = new FormData(event.currentTarget)
-    const query = String(fields.get('query') ?? '').trim()
-    const location = String(fields.get('location') ?? '').trim()
-    const budgetMinor = Math.round(Number(fields.get('budget')) * 100)
-    if (!query || !Number.isInteger(budgetMinor) || budgetMinor < 1 || budgetMinor > 2_147_483_647) {
-      setValidation('Enter an item and a valid maximum budget.')
-      return
-    }
-    setValidation(undefined)
-    const created = await write.post<BuyerRequest>('/v1/buyer-requests', {
-      query, budgetMinor, currency: 'MYR', location: location || null,
-    })
-    if (created) openRequest(created.id)
-  }
-
-  return <section className="panel">
-    <h2 className="section-title">New request</h2>
-    <form className={styles.form} onSubmit={submit}>
-      <fieldset disabled={write.busy} className={styles.fields}>
-        <label className="field">
-          Item you’re looking for
-          <input name="query" type="text" required maxLength={120} pattern={'.*\\S.*'} />
-        </label>
-        <label className="field">
-          Maximum budget (RM)
-          <input name="budget" type="number" inputMode="decimal" required min="0.01" max="21474836.47" step="0.01" />
-        </label>
-        <label className="field">
-          Location (optional)
-          <input name="location" type="text" maxLength={120} />
-        </label>
-        <button className="button" type="submit">{write.busy ? 'Saving…' : 'Create request'}</button>
-      </fieldset>
-      {validation && <p className="error" role="alert">{validation}</p>}
-      <WriteFeedback {...write} />
-    </form>
-  </section>
-}
-
-function pagePath(path: string, cursor: string | null) {
-  return cursor ? `${path}?cursor=${encodeURIComponent(cursor)}` : path
-}
-
-function PageButtons({ cursor, nextCursor, setCursor }: {
-  cursor: string | null
-  nextCursor: string | null
-  setCursor: (cursor: string | null) => void
-}) {
-  return <div className={styles.actions}>
-    {cursor && <button type="button" className="button secondary" onClick={() => setCursor(null)}>First page</button>}
-    {nextCursor && <button type="button" className="button secondary" onClick={() => setCursor(nextCursor)}>Next page</button>}
-  </div>
-}
-
-function RequestDetail({ id, version, workspace, openApproval }: {
-  id: string
-  version: number
-  workspace: Read<Workspace> | undefined
-  openApproval: (id: string) => void
-}) {
-  const [cursor, setCursor] = useState<string | null>(null)
-  const path = `/v1/buyer-requests/${id}`
-  const request = useRead<BuyerRequest>(path, version)
-  const matches = useRead<Page<Match>>(pagePath(`${path}/matches`, cursor), version)
-  const approvals = workspace?.data?.approvals
-  const [activity, setActivity] = useState<{ approvals: Approval[]; items?: Approval[]; error?: string }>()
-
-  useEffect(() => {
-    if (!approvals) return
-    const controller = new AbortController()
-    const negotiations = [...new Set(approvals.map(approval => approval.negotiationId))]
-    Promise.all(negotiations.map(negotiationId => api<{ buyerRequestId: string }>(
-      `/v1/negotiations/${negotiationId}`, { signal: controller.signal },
-    ))).then(
-      records => {
-        if (controller.signal.aborted) return
-        const related = new Set(negotiations.filter((_, index) => records[index].buyerRequestId === id))
-        setActivity({ approvals, items: approvals.filter(approval => related.has(approval.negotiationId)) })
-      },
-      error => {
-        if (!controller.signal.aborted) setActivity({ approvals, error: message(error) })
-      },
-    )
-    return () => controller.abort()
-  }, [approvals, id])
-
-  return <article className="card">
-    <ReadResult read={request} loading="Loading request…">
-      {item => <>
-        <h3>{item.query}</h3>
-        <p className="status">Request saved</p>
-        <dl className={styles.terms}>
-          <dt>Maximum budget</dt><dd>{money(item.budgetMinor, item.currency)}</dd>
-          <dt>Location</dt><dd>{item.location ?? 'Any location'}</dd>
-          {Object.entries(item.attributes).map(([name, value]) => (
-            <div className={styles.term} key={name}><dt>{name}</dt><dd>{String(value)}</dd></div>
-          ))}
-          <dt>Request ID</dt><dd><code>{item.id}</code></dd>
-        </dl>
-      </>}
-    </ReadResult>
-    <h3>Matching listings</h3>
-    <ReadResult read={matches} loading="Checking matching listings…">
-      {page => <>
-        {page.items.length ? <ul className={styles.results}>
-          {page.items.map(item => (
-            <li key={item.id}>{item.title} · {money(item.askingMinor, item.currency)}{item.location && ` · ${item.location}`}</li>
-          ))}
-        </ul> : <p className="muted">No matching listings on this page.</p>}
-        {(cursor || page.nextCursor) && <PageButtons cursor={cursor} nextCursor={page.nextCursor} setCursor={setCursor} />}
-      </>}
-    </ReadResult>
-    <h3>Recent offer decisions</h3>
-    {workspace?.error ? <p className="error" role="alert">{workspace.error}</p> : (!activity || activity.approvals !== approvals) ? (
-      <p className="muted" role="status">Checking offer decisions…</p>
-    ) : activity.error ? (
-      <p className="error" role="alert">{activity.error}</p>
-    ) : activity.items?.length ? (
-      <ul className={styles.results}>
-        {activity.items.map(approval => <li key={approval.id}>
-          <button type="button" className="button secondary" onClick={() => openApproval(approval.id)}>
-            {approval.itemTitle} · {approvalStatus[approval.status]}
-          </button>
-        </li>)}
-      </ul>
-    ) : <p className="muted">No recent offer decisions for this request.</p>}
-  </article>
-}
-
-function Requests({ selectedId, select, version, workspace, openApproval, newRequest }: {
-  selectedId: string | null
-  select: (id: string | null) => void
-  version: number
-  workspace: Read<Workspace> | undefined
-  openApproval: (id: string) => void
-  newRequest: () => void
-}) {
-  const [cursor, setCursor] = useState<string | null>(null)
-  const requests = useRead<Page<BuyerRequest>>(pagePath('/v1/buyer-requests', cursor), version)
-  const id = selectedId ?? requests?.data?.items[0]?.id
-
-  return <>
-    <ReadResult read={requests} loading="Loading your requests…">
-      {page => <>
-        {page.items.length ? <div className="card-grid">
-          {page.items.map(item => <button
-            key={item.id}
-            type="button"
-            className="button secondary"
-            aria-pressed={id === item.id}
-            onClick={() => select(item.id)}
-          >
-            {item.query} · {money(item.budgetMinor, item.currency)}
-          </button>)}
-        </div> : <p className="muted">{cursor ? 'There are no requests on this page.' : 'You haven’t created a request yet.'}</p>}
-        {(cursor || page.nextCursor) && <PageButtons cursor={cursor} nextCursor={page.nextCursor} setCursor={next => {
-          setCursor(next)
-          select(null)
-        }} />}
-        {!cursor && !page.items.length && <button className="button" type="button" onClick={newRequest}>Create a request</button>}
-      </>}
-    </ReadResult>
-    {id && <RequestDetail key={id} id={id} version={version} workspace={workspace} openApproval={openApproval} />}
-  </>
-}
-
 function SlotTime({ slot }: { slot: Slot }) {
   return <>
     <time dateTime={slot.startsAt}>{time(slot.startsAt, slot.timeZone)}</time>
@@ -456,6 +264,8 @@ function PaymentPanel({ id, userId, version, refresh }: {
 }) {
   const read = useRead<{ enabled: boolean; status: 'unpaid' | 'pending' | 'paid'; amountMinor: number; currency: 'MYR' }>(
     `/v1/deals/${id}/payment`, version)
+  const wallet = useRead<{ enabled: boolean; card: { brand: string; last4: string } | null }>('/v1/wallet', version)
+  const saved = wallet && 'data' in wallet ? wallet.data?.card : null
   const write = useWrite(userId, refresh)
   const [redirecting, setRedirecting] = useState(false)
   const [checking, setChecking] = useState(false)
@@ -478,6 +288,10 @@ function PaymentPanel({ id, userId, version, refresh }: {
       })
   }, [id, refresh])
 
+  async function paySaved() {
+    await write.post(`/v1/deals/${id}/pay-saved`, {})
+  }
+
   async function pay() {
     const session = await write.post<{ url: string | null }>(`/v1/deals/${id}/payment-session`, {})
     if (session?.url) {
@@ -492,16 +306,68 @@ function PaymentPanel({ id, userId, version, refresh }: {
         <p className="status" role="status">Paid {money(payment.amountMinor, payment.currency)} — thank you.</p>
       ) : <>
         <h3>Pay securely</h3>
-        <p>Pay {money(payment.amountMinor, payment.currency)} by card or ChatGPT Wallet on Stripe’s checkout page. We never see your card details.</p>
+        {saved && <>
+          <p>Pay {money(payment.amountMinor, payment.currency)} with your saved {saved.brand.toUpperCase()} ending {saved.last4}. You approved exactly this amount, so there is nothing to type.</p>
+          <button type="button" className="button" disabled={write.busy || redirecting || checking} onClick={paySaved}>
+            {write.busy ? 'Paying…' : `Pay ${money(payment.amountMinor, payment.currency)} with saved card`}
+          </button>
+          <p className="muted">Or <button type="button" className="linkish" disabled={write.busy || redirecting || checking} onClick={pay}>use a different card on Stripe’s page</button>.</p>
+        </>}
+        {!saved && <>
+        <p>Pay {money(payment.amountMinor, payment.currency)} by card or ChatGPT Wallet on Stripe’s checkout page. We never see your card details. Save a card in the sidebar to skip this next time.</p>
         <button type="button" className="button" disabled={write.busy || redirecting || checking} onClick={pay}>
           {checking ? 'Confirming payment…' : redirecting ? 'Opening checkout…' : `Pay ${money(payment.amountMinor, payment.currency)}`}
-        </button>
+        </button></>}
         {new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).has('payCanceled') &&
           <p className="muted">Checkout was canceled. You can try again whenever you’re ready.</p>}
       </>}
     </ReadResult>
     <WriteFeedback {...write} />
   </article>
+}
+
+type DeliveryInfo = {
+  status: 'requested' | 'shipped' | 'delivered'; automatic: boolean; courier: string | null; trackingNumber: string | null
+  address: { recipient: string; line1: string; line2: string; city: string; state: string; postcode: string }
+}
+
+// How the item reaches the buyer: shipped to their saved address, or handed over at a meetup.
+function FulfilmentPanel({ id, userId, version, refresh, children }: {
+  id: string; userId: string; version: number; refresh: () => void; children: ReactNode
+}) {
+  const delivery = useRead<DeliveryInfo | null>(`/v1/deals/${id}/delivery`, version, true)
+  const home = useRead<{ line1: string } | null>('/v1/address', version)
+  const write = useWrite(userId, refresh)
+  const info = delivery && 'data' in delivery ? delivery.data : undefined
+  if (info) {
+    const steps = ['requested', 'shipped', 'delivered'] as const
+    const labels = { requested: 'Waiting for the seller to ship', shipped: 'On its way', delivered: 'Delivered' }
+    return <article className="card">
+      <h3>Delivery</h3>
+      <p>{info.automatic ? 'Your agent arranged delivery automatically. ' : ''}Shipping to {info.address.recipient}, {info.address.line1}{info.address.line2 ? `, ${info.address.line2}` : ''}, {info.address.city} {info.address.postcode}.</p>
+      <ol className="steps" aria-label="Delivery progress">
+        {steps.map(step => <li key={step} aria-current={step === info.status ? 'step' : undefined}
+          style={{ fontWeight: step === info.status ? 700 : 400, opacity: steps.indexOf(step) <= steps.indexOf(info.status) ? 1 : .5 }}>{labels[step]}</li>)}
+      </ol>
+      {info.trackingNumber && <p>{info.courier} tracking number <strong>{info.trackingNumber}</strong></p>}
+      {info.status === 'shipped' && <button type="button" className="button" disabled={write.busy}
+        onClick={() => void write.post(`/v1/deals/${id}/delivery/received`, {})}>I received it</button>}
+      <WriteFeedback {...write} />
+    </article>
+  }
+  const hasAddress = home && 'data' in home && !!home.data
+  return <>
+    {children}
+    {delivery && <article className="card">
+      <h3>Prefer delivery?</h3>
+      {hasAddress
+        ? <><p>Have the seller ship this to your saved address instead of meeting up.</p>
+          <button type="button" className="button secondary" disabled={write.busy}
+            onClick={() => void write.post(`/v1/deals/${id}/delivery`, {})}>Deliver to my address</button></>
+        : <p className="muted">Set a delivery address in the sidebar to have items delivered instead.</p>}
+      <WriteFeedback {...write} />
+    </article>}
+  </>
 }
 
 function MeetupPanel({ id, userId, version, refresh, keepSelected }: {
@@ -574,11 +440,10 @@ export function BuyerWorkspace({ section, onNavigate }: {
 }) {
   const [version, setVersion] = useState(0)
   const refresh = useCallback(() => setVersion(value => value + 1), [])
-  const workspace = useRead<Workspace>('/v1/workspace', version, true, ['overview', 'requests', 'approvals'].includes(section))
+  const workspace = useRead<Workspace>('/v1/workspace', version, true, ['overview', 'approvals'].includes(section))
   const me = useRead<{ userId: string; role: 'buyer' | 'seller' }>('/v1/me', version, true)
   const [approvalId, setApprovalId] = useState<string | null>(null)
   const [overviewId, setOverviewId] = useState<string | null>(null)
-  const [requestId, setRequestId] = useState<string | null>(null)
   const checkedUrl = useRef(false)
   const previousSection = useRef(section)
 
@@ -613,11 +478,6 @@ export function BuyerWorkspace({ section, onNavigate }: {
   return <ReadResult read={me} loading="Loading your buyer workspace…">
     {identity => {
       if (identity.role !== 'buyer') return <p className="error" role="alert">A buyer session is required.</p>
-      if (section === 'new-request') return <NewRequest userId={identity.userId} refresh={refresh} openRequest={id => {
-        setRequestId(id)
-        onNavigate('requests')
-      }} />
-
       const snapshot = workspace?.data
       const approval = snapshot?.approvals.find(item => item.status === 'pending') ?? snapshot?.approvals[0]
       const overview = section === 'overview'
@@ -636,22 +496,18 @@ export function BuyerWorkspace({ section, onNavigate }: {
             renderOffer={id => <ApprovalPanel id={id} userId={identity.userId} version={version} refresh={refresh}
               keepSelected={() => undefined} />}
             renderPayment={id => <PaymentPanel id={id} userId={identity.userId} version={version} refresh={refresh} />}
-            renderMeetup={id => <MeetupPanel id={id} userId={identity.userId} version={version} refresh={refresh}
-              keepSelected={() => undefined} />} />
+            renderMeetup={id => <FulfilmentPanel id={id} userId={identity.userId} version={version} refresh={refresh}>
+              <MeetupPanel id={id} userId={identity.userId} version={version} refresh={refresh} keepSelected={() => undefined} />
+            </FulfilmentPanel>} />
         </section>
       }
 
       return <section className={`panel ${styles.section}`}>
         <div className={styles.heading}>
-          <h2 className="section-title">{
-            overview ? 'Purchase decision' : section === 'requests' ? 'Your requests' : 'Approvals'
-          }</h2>
+          <h2 className="section-title">Approvals</h2>
           <button type="button" className="button secondary" onClick={refresh}>Refresh</button>
         </div>
-        {section === 'requests' ? (
-          <Requests selectedId={requestId} select={setRequestId} version={version} workspace={workspace}
-            openApproval={openApproval} newRequest={() => onNavigate('new-request')} />
-        ) : <>
+        <>
           <ReadResult read={workspace} loading="Loading your approvals…">
             {data => !data.approvals.length && !activeApproval ? (
               <p className="muted">No offers to approve yet. When an offer is ready, review its price and conditions here.</p>
@@ -668,7 +524,7 @@ export function BuyerWorkspace({ section, onNavigate }: {
           {overview && snapshot && snapshot.approvals.length > 1 && (
             <button type="button" className="button secondary" onClick={() => onNavigate('approvals')}>View all approvals</button>
           )}
-        </>}
+        </>
       </section>
     }}
   </ReadResult>

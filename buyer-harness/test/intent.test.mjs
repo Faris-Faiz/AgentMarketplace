@@ -22,6 +22,7 @@ async function run(t, { judge = () => ({ result: "safe" }), offer = firm, extra 
     responses: {
       async parse(options) {
         const input = JSON.parse(options.input);
+        if (options.text.format.name === "trust_verdict") return { output_parsed: { verdict: "trusted", reasons: [] } };
         assert.equal(options.store, false);
         assert.equal(options.tools, undefined);
         assert.equal(options.text.format.name, "buyer_intent_verdict");
@@ -49,6 +50,7 @@ async function run(t, { judge = () => ({ result: "safe" }), offer = firm, extra 
       if (path.endsWith("/matches")) return { items: items.map(({ id }) => ({ id })) };
       if (path.startsWith("/listings/")) return items.find(({ id }) => path === "/listings/" + id);
       if (path.endsWith("/offers")) return { items: [offer] };
+      if (path.endsWith("/events")) return { items: [] };
       assert.equal(path, "/buyer-requests/request");
       return buyerRequest;
     },

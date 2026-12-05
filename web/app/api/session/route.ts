@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
+import { demoSellers } from '../../../lib/demo-sellers'
 import { backendUrl, cookieName, sameOrigin, sessionCookie, tokenPattern } from '../../../lib/server'
 
 export async function POST(request: NextRequest) {
@@ -10,7 +11,10 @@ export async function POST(request: NextRequest) {
   if (body?.demoRole !== undefined) {
     if (process.env.NODE_ENV === 'production' || (body.demoRole !== 'buyer' && body.demoRole !== 'seller'))
       return NextResponse.json({ code: 'FORBIDDEN', message: 'Demo sign-in is unavailable.' }, { status: 403 })
-    try {
+    if (body.demoRole === 'seller' && typeof body.demoSeller === 'string') {
+      token = (await demoSellers()).find(seller => seller.userId === body.demoSeller)?.sessionToken
+      if (!token) return NextResponse.json({ code: 'DEMO_UNAVAILABLE', message: 'That demo seller is not seeded, or its session expired. Run the seeds again.' }, { status: 404 })
+    } else try {
       const demo = JSON.parse(await readFile(path.join(process.cwd(), '..', 'platform', '.demo.json'), 'utf8'))
       token = demo?.[body.demoRole]?.sessionToken
     } catch {

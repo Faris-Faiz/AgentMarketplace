@@ -70,15 +70,14 @@ function EventLine({ event }: { event: AuditEvent }) {
     <small>{who} · {offerWord[body.offerKind] ?? 'Offer'} · {time}</small>
     <div className={styles.bubble}><span className={styles.amount}>{price(body.amountMinor)}</span>{body.conditions && <span>{String(body.conditions)}</span>}</div>
   </div>
-  return <>
-    <div className={styles.line} data-side={mine ? 'seller' : 'buyer'}>
-      <small>{who}{event.private ? ' · reasoning only you can see' : ` · ${String(body.topic ?? 'message')}`} · {time}</small>
-      <div className={styles.bubble} style={event.private ? { borderStyle: 'dashed', fontStyle: 'italic' } : undefined}>{String(body.text)}</div>
-    </div>
-    {body.reply && <div className={styles.line} data-side={mine ? 'buyer' : 'seller'}>
-      <small>{mine ? 'Buyer agent' : 'Your agent'}</small><div className={styles.bubble}>{String(body.reply)}</div>
-    </div>}
-  </>
+  if (body.topic === 'guardrail' || body.topic === 'caution') return <p className={styles.systemNote} data-tone={body.topic === 'guardrail' ? 'grey' : undefined}>
+    🛡 The buyer's safety guardrail {body.topic === 'guardrail' ? 'blocked this conversation' : 'flagged something'}: {String(body.text)} · {time}</p>
+  // The protocol envelopes between the agents only repeat the offers, so the conversation skips them.
+  if (/^(offer|listing|deal|meetup)\./.test(String(body.topic))) return null
+  return <div className={styles.line} data-side={mine ? 'seller' : 'buyer'}>
+    <small>{who}{event.private ? ' · reasoning only you can see' : ''} · {time}</small>
+    <div className={styles.bubble} style={event.private ? { borderStyle: 'dashed', fontStyle: 'italic' } : undefined}>{String(body.text)}</div>
+  </div>
 }
 
 function PriceMeter({ conversation, listing }: { conversation: Conversation; listing: InventoryListing | undefined }) {

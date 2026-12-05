@@ -1,7 +1,8 @@
 'use client'
 
+import { useState } from 'react'
 import { apiUrl } from '../../lib/api'
-import { price, readPages, useSellerRead } from '../../lib/seller-data'
+import { errorMessage, price, readPages, useSellerRead, write } from '../../lib/seller-data'
 import type { Desk } from '../../lib/seller-data'
 import { skuOf, stockOf, stockState } from '../../lib/seller-metrics'
 import type { Deal } from '../../lib/seller-metrics'
@@ -15,7 +16,58 @@ function when(instant: string, timeZone: string) {
   return new Intl.DateTimeFormat('en-MY', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(instant))
 }
 
+type Delivery = {
+  status: 'requested' | 'shipped' | 'delivered'; automatic: boolean; courier: string | null; trackingNumber: string | null
+  address: { recipient: string; phone: string; line1: string; line2: string; city: string; state: string; postcode: string }
+}
+
+// A deal the buyer wants delivered: shows where to send it and records the courier and tracking number.
+function Shipment({ deal, buyer, delivery, onChange }: { deal: Deal; buyer: string | undefined; delivery: Delivery; onChange: () => void }) {
+  const [courier, setCourier] = useState('')
+  const [tracking, setTracking] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function ship(event: React.FormEvent) {
+    event.preventDefault()
+    setBusy(true); setError('')
+    try {
+      await write(`/v1/deals/${deal.id}/delivery/ship`, 'POST', { courier: courier.trim(), trackingNumber: tracking.trim() })
+      onChange()
+    } catch (failure) { setError(errorMessage(failure)) } finally { setBusy(false) }
+  }
+  const to = delivery.address
+  return <article className={styles.handover}>
+    <div>
+      <h4>{deal.itemTitle}</h4>
+      <p>{price(deal.amountMinor)}{buyer ? ` · ${buyer}` : ''}</p>
+    </div>
+    <div>
+      <dl><dt>Ship to</dt><dd>{to.recipient}, {to.phone}<br />{to.line1}{to.line2 ? `, ${to.line2}` : ''}<br />{to.city} {to.postcode}, {to.state}</dd>
+        {delivery.trackingNumber && <><dt>Tracking</dt><dd>{delivery.courier} · {delivery.trackingNumber}</dd></>}</dl>
+      {delivery.automatic && <p>The buyer's agent requested this automatically when the deal was approved.</p>}
+    </div>
+    <div className={styles.row}>
+      {delivery.status === 'requested' && <form className={styles.row} onSubmit={ship}>
+        <input required aria-label="Courier" placeholder="Courier" value={courier} onChange={event => setCourier(event.target.value)} maxLength={60} />
+        <input required aria-label="Tracking number" placeholder="Tracking number" value={tracking} onChange={event => setTracking(event.target.value)} maxLength={60} />
+        <button type="submit" className="button" disabled={busy}>Mark shipped</button>
+      </form>}
+      {delivery.status === 'shipped' && <Chip tone="orange">Shipped, awaiting buyer</Chip>}
+      {delivery.status === 'delivered' && <Chip tone="green">Delivered</Chip>}
+      {delivery.status === 'requested' && <Chip tone="orange">Needs shipping</Chip>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  </article>
+}
+
 function Handover({ deal, buyer }: { deal: Deal; buyer: string | undefined }) {
+  const [tick, setTick] = useState(0)
+  const delivery = useSellerRead<Delivery | null>(`/v1/deals/${deal.id}/delivery`, tick)
+  if (delivery.data) return <Shipment deal={deal} buyer={buyer} delivery={delivery.data} onChange={() => setTick(value => value + 1)} />
+  return <MeetupHandover deal={deal} buyer={buyer} />
+}
+
+function MeetupHandover({ deal, buyer }: { deal: Deal; buyer: string | undefined }) {
   const meetup = useSellerRead<Meetup>(deal.meetupId ? `/v1/meetups/${deal.meetupId}` : null, 0)
   return <article className={styles.handover}>
     <div>
