@@ -281,14 +281,21 @@ function NewRequest({ userId, refresh, openRequest }: {
     const fields = new FormData(event.currentTarget)
     const query = String(fields.get('query') ?? '').trim()
     const location = String(fields.get('location') ?? '').trim()
+    const attributeName = String(fields.get('attributeName') ?? '').trim()
+    const attributeValue = String(fields.get('attributeValue') ?? '').trim()
     const budgetMinor = Math.round(Number(fields.get('budget')) * 100)
     if (!query || !Number.isInteger(budgetMinor) || budgetMinor < 1 || budgetMinor > 2_147_483_647) {
       setValidation('Enter an item and a valid maximum budget.')
       return
     }
+    if (Boolean(attributeName) !== Boolean(attributeValue)) {
+      setValidation('Enter both a required attribute name and value.')
+      return
+    }
     setValidation(undefined)
     const created = await write.post<BuyerRequest>('/v1/buyer-requests', {
       query, budgetMinor, currency: 'MYR', location: location || null,
+      ...(attributeName && { attributes: { [attributeName]: attributeValue } }),
     })
     if (created) openRequest(created.id)
   }
@@ -308,6 +315,14 @@ function NewRequest({ userId, refresh, openRequest }: {
         <label className="field">
           Location (optional)
           <input name="location" type="text" maxLength={120} />
+        </label>
+        <label className="field">
+          Required attribute name (optional)
+          <input name="attributeName" type="text" maxLength={120} />
+        </label>
+        <label className="field">
+          Required attribute value (optional)
+          <input name="attributeValue" type="text" maxLength={120} />
         </label>
         <button className="button" type="submit">{write.busy ? 'Saving…' : 'Create request'}</button>
       </fieldset>

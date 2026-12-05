@@ -20,6 +20,8 @@ The local HTTP integration test passed with the real buyer workflow, platform AP
 
 On main, two Chrome sessions exercised the production web build and both worker processes against a disposable PostgreSQL queue. The seller published a lamp, the buyer requested it with an RM149 budget and approved the RM129 terms, and automatic dispatch resumed after the buyer worker and platform restarted. The buyer booked the seeded KL Sentral slot, the seller inbox showed the notification and both calendar downloads contained an event. The isolated run used local model-response fixtures and produced exactly one deal and one booking.
 
+Use the [three-seller Chrome demo](HARNESS.md#walk-through-the-three-seller-demo-in-chrome) for the next rehearsal. It starts three platform-backed sellers with fresh storage. The buyer requests a required condition, reviews two firm quotes and sees why the cheaper listing was excluded. The browser suite verifies the winning offer through a signed local voice fixture before approving in the app. It also verifies restart recovery and the original single-seller purchase.
+
 ## Ownership and next decisions
 
 1. **Platform — shared staging.** Run one Fastify API on a persistent local volume and point the web app and both harnesses at it. Set `SQLITE_PATH` to the database file on that volume and `PLATFORM_URL` on the web server. Verify restart persistence and restore a backup to a separate file before relying on the host. The previous local PostgreSQL source was retained at cutover. [Deployment](README.md#deploy-with-sqlite) · [Legacy data import](db/IMPORT.md)

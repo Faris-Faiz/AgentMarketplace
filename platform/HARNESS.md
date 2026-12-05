@@ -51,7 +51,30 @@ npm --prefix web run build
 npm --prefix integration run test:browser
 ```
 
-The test starts Next.js, Fastify, both agent processes, a fresh PostgreSQL 17 container and a temporary SQLite database. It uses separate buyer and seller browser sessions and a loopback fixture for the model Responses API. It stops the buyer before approval, waits for a failed dispatch, restarts the platform and buyer, and checks one deal, one booking, the seller inbox and both calendar downloads. It uses the actual buying and selling policies. To exercise live inference, configure the two worker entry points with your own model credentials. [Buyer setup](../buyer-harness/README.md) · [Seller setup](../seller-agent/README.md)
+The browser suite runs the single-seller purchase and the three-seller comparison in separate stacks. Each stack starts Next.js, Fastify, the agent processes, a fresh PostgreSQL 17 container, temporary SQLite databases and a local Responses API fixture. The tests stop the buyer before approval, wait for the platform to record a failed dispatch, then restart both the platform and buyer. They verify one human-approved deal and one human-booked meetup, the winning seller’s inbox and both calendar files. The three-seller test also checks the firm offers and the excluded seller’s actual answer in the agents’ message databases. It verifies the winning terms through the signed local voice callback before the buyer approves in the app.
+
+### Walk through the three-seller demo in Chrome
+
+After the installs and builds above, run `npm --prefix integration run demo` from the repository root. The launcher opens signed-in Chrome windows for the buyer and all three sellers. Every invocation uses new storage, loopback ports, and its own PostgreSQL container. Close Chrome or press Ctrl+C to shut it down.
+
+1. In the buyer’s **New request** form enter **Copper reading lamp**, a budget of **RM180**, and **Kuala Lumpur**. Enter **condition** and **good** in the required attribute fields.
+2. Wait for **Seller comparison**. Ampang Lamp Co. wins at **RM120**, with **RM60** savings against the budget. Bangsar Lighting offers **RM135**. Pudu Lamp Shop asks **RM90**, but its agent reports that it cannot verify the required condition, so it never receives a reservation.
+3. Open the pending approval and confirm **RM120**, payable at the meetup. Choose **KL Sentral main concourse** and confirm the meetup. Open **Inbox** in the Ampang Lamp Co. window to view the notification. Both participants can download the calendar event.
+
+To rehearse voice review before approval, select the consent checkbox and click **Request review call**. The local fixture simulates the provider in both model modes. Take the approval ID from the **Return to this approval** link, then use the fixture origin printed by the launcher and the six-digit code shown in the browser.
+
+```sh
+node --input-type=module - '<fixture origin>' '<approval ID>' '<keypad code>' <<'JS'
+import { signedVoiceCallback } from './platform/fixtures/voice-review.ts'
+const [origin, id, code] = process.argv.slice(2)
+const reply = await signedVoiceCallback(origin, id, 'verify', { Digits: code })
+console.log(await reply.text())
+JS
+```
+
+The response reads back the exact offer. Return to the approval in the app to make the purchase decision.
+
+For live model responses, supply `OPENAI_API_KEY` in your local shell and run `npm --prefix integration run demo -- --live`. The workers also accept `OPENAI_MODEL` and `OPENAI_BASE_URL` from that shell. [Buyer setup](../buyer-harness/README.md) · [Seller setup](../seller-agent/README.md)
 
 ## Buyer harness
 
