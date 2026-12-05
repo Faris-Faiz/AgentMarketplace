@@ -149,7 +149,7 @@ code { font-size: .9em; overflow-wrap: anywhere; }
   background: #eaf2f8;
   border-right: 1px solid var(--line);
 }
-.sidebar .brand { align-self: start; }
+.sidebar .brand { align-self: start; white-space: normal; font-size: 1.35rem; line-height: 1.05; }
 .nav-label {
   text-transform: capitalize;
   font-size: .88rem;
@@ -292,7 +292,7 @@ input::placeholder { color: #647688; }
 }
 @media (max-width: 680px) {
   .masthead { min-height: 66px; }
-  .brand { font-size: 1.55rem; }
+  .brand { font-size: 1.3rem; }
   .entry-grid { grid-template-columns: 1fr; gap: 30px; }
   .entry-copy h1 { font-size: clamp(2.6rem, 13.5vw, 4.75rem); }
   .session-form { max-width: none; }
