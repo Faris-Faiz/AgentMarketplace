@@ -25,6 +25,10 @@ Baseline reviewed on 5 December 2026 at `d58519e`. Comparing method and path in 
 
 ## Deployment decision
 
-The requested SQLite migration supersedes the spec's PostgreSQL choice. Preserve the REST contract, durable IDs, UTC timestamps, integer MYR amounts and atomic idempotency/booking semantics. A deployable target needs a persistent writable local filesystem for the API's database and its journal files. Both harnesses and the web app access it through Fastify. Verify restart persistence, data import and contested writes on the target storage before cutover.
+SQLite now backs the local platform. The migrated API exposes the same OpenAPI methods and paths as the baseline. The PostgreSQL import preserved both demo accounts, scoped credentials, agent and listing IDs, and the seller slot. Authenticated workspace, listing and inbox responses matched before and after cutover. The source had no prior deals or bookings.
+
+Eight SQLite API tests passed, including interprocess contention for one hold, replay after process exit, disconnect rollback and competing bookings. In separate Chrome sessions against a rehearsal database, a seller published an item, a buyer requested it, a stale offer was rejected, and an RM129 approval led to a booking, a seller notification and two participant calendar downloads. The test used the REST contract for agent actions.
+
+Deploy the API with a persistent writable local directory for its database and journal files. Both harnesses and the web app access it through Fastify. The local check covers a single host. Backups, recovery and storage durability on the chosen deployment host still need verification. [Deployment instructions](README.md#deploy-with-sqlite) · [Existing-data import](db/IMPORT.md)
 
 For the next integrated demo, prioritize the buyer-request and deal handoffs with both harness teams. For shared deployment beyond seeded users, prioritize account/session provisioning. Voice, media and calendar-provider completion each need their own acceptance run.
