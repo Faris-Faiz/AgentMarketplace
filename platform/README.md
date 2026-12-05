@@ -8,7 +8,7 @@ The [specification coverage review](SPEC-COVERAGE.md) maps the implemented flows
 
 ## Start locally
 
-Use Node 24 and Docker Compose. From `platform/` run:
+Use Node 24. From `platform/` run:
 
 ```sh
 npm ci
@@ -17,18 +17,23 @@ npm run demo
 
 The API listens at `http://127.0.0.1:3001`. Use `GET /healthz` to check database connectivity and `GET /openapi.json` for OpenAPI 3.1 generated from the Fastify route schemas.
 
-The demo command starts PostgreSQL, applies the numbered migrations, seeds a published standing lamp and a future seller slot, and starts Fastify. The seed writes the listing ID, slot ID, user IDs, agent IDs and four random credentials to `.demo.json` with permissions `0600`. Credentials expire after 24 hours. Running `npm run db:seed` issues a fresh credential set and preserves existing transaction state. For another transaction after the standing lamp sells, publish another listing and create a fresh slot.
+The demo command opens a local SQLite file, applies the numbered migrations, seeds a published standing lamp and a future seller slot, and starts Fastify. The seed writes the listing ID, slot ID, user IDs, agent IDs and four random credentials to `.demo.json` with permissions `0600`. Credentials expire after 24 hours. Running `npm run db:seed` issues a fresh credential set and preserves existing transaction state. For another transaction after the standing lamp sells, publish another listing and create a fresh slot.
 
 For separate lifecycle commands:
 
 ```sh
-docker compose up -d --wait
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
-Set `PORT` or `HOST` to change the API listener. `MARKETPLACE_DB_PORT` changes the published local PostgreSQL port from its default of `55432`. `DATABASE_URL` overrides the platform's PostgreSQL connection string. Run `npm run typecheck` and `npm test` against the local PostgreSQL instance after migration.
+Run `npm run typecheck` and `npm test` to verify the platform. Tests use isolated database files.
+
+## Deploy with SQLite
+
+Run one API service on a host with a persistent local volume. The default database is `platform/data/marketplace.sqlite`. Set `SQLITE_PATH` to an absolute path inside the mounted volume, such as `/var/lib/marketplace/marketplace.sqlite`. Mount the directory so the SQLite journal files persist alongside the database. The service account needs write access to the directory. Configure `HOST` and `PORT` for the listener and point the web server's `PLATFORM_URL` at the API.
+
+Use `npm start` for ordinary starts and restarts. The server applies pending migrations. Use `npm run db:seed` when you need local demo accounts. To preserve an existing PostgreSQL marketplace, follow the [one-time import instructions](db/IMPORT.md) before starting the new service.
 
 ## Integration
 

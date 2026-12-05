@@ -1,6 +1,6 @@
 # Orbit Market web
 
-Start PostgreSQL and the Fastify platform with Node 24: `cd platform && npm ci && npm run demo`. In another terminal run `cd web && npm ci && npm run dev`, then open http://localhost:3000. Set `PLATFORM_URL` to the platform origin if it is not `http://127.0.0.1:3001`.
+Start the SQLite-backed Fastify API with Node 24: `cd platform && npm ci && npm run demo`. In another terminal run `cd web && npm ci && npm run dev`, then open http://localhost:3000. Set `PLATFORM_URL` to the platform origin if it is not `http://127.0.0.1:3001`.
 
 Paste `.buyer.sessionToken` or `.seller.sessionToken` from `platform/.demo.json` into the sign-in form. The platform validates it through `/v1/me`; the web app stores it in an HttpOnly, SameSite cookie for that browser profile. Use separate browser profiles for buyer and seller, or sign out to switch. Demo tokens expire after 24 hours. Keep `.demo.json` private; agent tokens are not used by this app.
 

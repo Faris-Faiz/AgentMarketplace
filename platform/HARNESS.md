@@ -2,7 +2,7 @@
 
 The buyer harness starts with a buyer request ID. The seller harness starts when it receives a negotiation ID for one of its listings. Both call the same REST API to read the current state and record offers. Only the signed-in buyer can approve a purchase and book a meetup. Payment happens at the meetup.
 
-Start the API with Node 24 and Docker Compose by running `npm ci && npm run demo` from `platform/`. The default API base is `http://127.0.0.1:3001/v1`. Fetch `GET /openapi.json` at the server root for request and response schemas. The [README walkthrough](README.md#submit-the-first-transaction) runs a complete transaction with curl.
+Start the API with Node 24 by running `npm ci && npm run demo` from `platform/`. The default API base is `http://127.0.0.1:3001/v1`. Fetch `GET /openapi.json` at the server root for request and response schemas. The [README walkthrough](README.md#submit-the-first-transaction) runs a complete transaction with curl.
 
 ## Wire the two workers
 
