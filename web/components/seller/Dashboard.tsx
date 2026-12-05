@@ -2,9 +2,9 @@
 
 import { price } from '../../lib/seller-data'
 import type { Desk } from '../../lib/seller-data'
-import { sellerStats, skuOf } from '../../lib/seller-metrics'
+import { phaseOf, sellerStats, skuOf } from '../../lib/seller-metrics'
 import styles from '../SellerDesk.module.css'
-import { BarList, Tile } from './ui'
+import { PhaseChip } from './ui'
 
 export function Dashboard({ desk, name, onNavigate }: { desk: Desk; name: string; onNavigate: (section: string) => void }) {
   const stats = sellerStats(desk.listings, desk.deals, desk.conversations)
@@ -20,80 +20,97 @@ export function Dashboard({ desk, name, onNavigate }: { desk: Desk; name: string
     text: `${stats.lowStock.length} ${stats.lowStock.length === 1 ? 'product is' : 'products are'} at or below the reorder level` })
   if (stats.drafts) attention.push({ tone: 'info', to: 'assistant', action: 'Ask the assistant',
     text: `${stats.drafts} ${stats.drafts === 1 ? 'draft is' : 'drafts are'} not visible to buyers yet` })
-  const recent = desk.conversations.slice(0, 5)
+  const recent = desk.conversations.slice(0, 6)
+  const active = c.negotiating + c['awaiting-approval']
+  const reorder = [...stats.outOfStock, ...stats.lowStock].slice(0, 4)
+  const categories = stats.byCategory.slice(0, 5)
+  const topValue = Math.max(1, ...categories.map(entry => entry.valueMinor))
+  // Urgent items first; only the top three stay visible.
+  const ordered = [...attention].sort((x, y) => Number(y.tone === 'warn') - Number(x.tone === 'warn'))
+  const shown = ordered.slice(0, 3)
+  const rest = ordered.slice(3)
+  const row = (item: typeof attention[number]) => <li key={item.text} data-tone={item.tone}>
+    <span>{item.text}</span>
+    <button type="button" className={styles.attnAction} onClick={() => onNavigate(item.to)}>{item.action}</button>
+  </li>
 
   return <>
     <div className={styles.pageHead}>
-      <div><h2>Welcome back, {name}</h2><p>Your store at a glance. Figures update as your agents trade.</p></div>
+      <div><h2>{name}</h2><p>Store overview</p></div>
       <div className={styles.row}>
-        <button type="button" className="button secondary" onClick={() => onNavigate('conversations')}>Open agent control room</button>
-        <button type="button" className="button" onClick={() => onNavigate('assistant')}>Import products with CSV</button>
+        <button type="button" className="button secondary" onClick={() => onNavigate('assistant')}>Add products</button>
+        <button type="button" className="button" onClick={() => onNavigate('conversations')}>Negotiations</button>
       </div>
     </div>
 
-    <div className={styles.tiles}>
-      <Tile accent label="Revenue" value={price(stats.revenueMinor)}
-        note={stats.deals ? `${stats.deals} ${stats.deals === 1 ? 'deal' : 'deals'} closed` : 'No deals closed yet'} />
-      <Tile label="Win rate" value={stats.winRatePct === null ? '–' : `${stats.winRatePct}%`}
-        note={`${c.won} won of ${c.won + c.closed} concluded`} />
-      <Tile label="Avg. discount" value={stats.averageDiscountPct === null ? '–' : `${stats.averageDiscountPct}%`}
-        note="Final price below asking" />
-      <Tile label="Active conversations" value={c.negotiating + c['awaiting-approval']}
-        note={`${c.total} ${c.total === 1 ? 'conversation' : 'conversations'} in total`} />
-      <Tile label="Units in stock" value={stats.unitsInStock} note={`${price(stats.stockValueMinor)} at asking prices`} />
-      <Tile label="Listings" value={stats.published} note={`${stats.drafts} ${stats.drafts === 1 ? 'draft' : 'drafts'} waiting`} />
-    </div>
+    <dl className={styles.kpis}>
+      <div><dt>Revenue</dt><dd>{price(stats.revenueMinor)}</dd>
+        <dd className={styles.kpiNote}>{stats.deals ? `${stats.deals} ${stats.deals === 1 ? 'deal' : 'deals'} closed` : 'No deals yet'}</dd></div>
+      <div><dt>Active negotiations</dt><dd>{active}</dd>
+        <dd className={styles.kpiNote}>{c['awaiting-approval']} awaiting approval</dd></div>
+      <div><dt>Win rate</dt><dd>{stats.winRatePct === null ? '-' : `${stats.winRatePct}%`}</dd>
+        <dd className={styles.kpiNote}>{stats.averageDiscountPct === null ? 'No concluded deals' : `${stats.averageDiscountPct}% avg. discount`}</dd></div>
+      <div><dt>Units in stock</dt><dd>{stats.unitsInStock}</dd>
+        <dd className={styles.kpiNote}>{stats.published} listed, {stats.drafts} {stats.drafts === 1 ? 'draft' : 'drafts'}</dd></div>
+    </dl>
 
-    <div className={styles.grid2}>
-      <section className={styles.panel} aria-labelledby="attn">
-        <div className={styles.panelHead}><h3 id="attn">Needs your attention</h3></div>
-        {attention.length === 0
-          ? <p className={styles.empty}>Nothing needs you right now. Your agents are handling it.</p>
-          : <ul className={styles.attention}>{attention.map(item => <li key={item.text} data-tone={item.tone === 'warn' ? 'warn' : undefined}>
-            <span>{item.text}</span>
-            <button type="button" className={styles.linkButton} onClick={() => onNavigate(item.to)}>{item.action}</button>
-          </li>)}</ul>}
-      </section>
-
-      <section className={styles.panel} aria-labelledby="funnel">
-        <div className={styles.panelHead}><h3 id="funnel">Conversation pipeline</h3>
-          <button type="button" className={styles.linkButton} onClick={() => onNavigate('conversations')}>Open</button></div>
-        <BarList items={[
-          { label: 'Negotiating', value: c.negotiating, display: String(c.negotiating) },
-          { label: 'Awaiting buyer approval', value: c['awaiting-approval'], display: String(c['awaiting-approval']), tone: 'orange' },
-          { label: 'Deal agreed', value: c.won, display: String(c.won), tone: 'green' },
-          { label: 'Closed without a deal', value: c.closed, display: String(c.closed), tone: 'grey' },
-        ]} />
-      </section>
-    </div>
-
-    <div className={styles.grid2}>
-      <section className={styles.panel} aria-labelledby="cats">
-        <div className={styles.panelHead}><h3 id="cats">Stock value by category</h3>
-          <button type="button" className={styles.linkButton} onClick={() => onNavigate('inventory')}>Inventory</button></div>
-        {stats.byCategory.length === 0 ? <p className={styles.empty}>Publish products to see stock value.</p>
-          : <BarList items={stats.byCategory.map(entry => ({
-            label: `${entry.category} (${entry.units})`, value: entry.valueMinor, display: price(entry.valueMinor),
-          }))} />}
-      </section>
-
-      <section className={styles.panel} aria-labelledby="recent">
-        <div className={styles.panelHead}><h3 id="recent">Latest agent activity</h3></div>
+    <div className={styles.split}>
+      <section aria-labelledby="neg">
+        <div className={styles.sectionHead}><h3 id="neg">Latest negotiations</h3>
+          <button type="button" className={styles.linkButton} onClick={() => onNavigate('conversations')}>View all</button></div>
+        <p className={styles.pipeline}>
+          <span><b>{c.negotiating}</b> negotiating</span>
+          <span><b>{c['awaiting-approval']}</b> awaiting approval</span>
+          <span><b>{c.won}</b> agreed</span>
+          <span><b>{c.closed}</b> closed</span>
+        </p>
         {recent.length === 0 ? <p className={styles.empty}>No buyer has started a conversation yet.</p>
-          : <ul className={styles.attention}>{recent.map(item => <li key={item.id}>
-            <span><strong>{item.counterpartAlias}</strong> · {item.itemTitle}
-              {item.lastOffer && <> · {price(item.lastOffer.amountMinor)}</>}</span>
-            <button type="button" className={styles.linkButton} onClick={() => onNavigate('conversations')}>View</button>
+          : <ul className={styles.feed}>{recent.map(item => <li key={item.id}>
+            <div><strong>{item.counterpartAlias}</strong><span>{item.itemTitle}</span></div>
+            <div className={styles.feedEnd}>
+              {item.lastOffer && <span className={styles.feedPrice}>{price(item.lastOffer.amountMinor)}</span>}
+              <PhaseChip phase={phaseOf(item)} />
+            </div>
           </li>)}</ul>}
+      </section>
+
+      <section aria-labelledby="attn">
+        <div className={styles.sectionHead}><h3 id="attn">To do</h3>
+          {attention.length > 0 && <span className={styles.count}>{attention.length}</span>}</div>
+        {attention.length === 0 ? <p className={styles.empty}>Nothing needs you. Your agents are handling it.</p> : <>
+          <ul className={styles.todo}>{shown.map(row)}</ul>
+          {rest.length > 0 && <details className={styles.more}>
+            <summary>{rest.length} more</summary>
+            <ul className={styles.todo}>{rest.map(row)}</ul>
+          </details>}
+        </>}
       </section>
     </div>
 
-    {(stats.lowStock.length > 0 || stats.outOfStock.length > 0) && <section className={styles.panel} aria-labelledby="reorder">
-      <div className={styles.panelHead}><h3 id="reorder">Reorder list</h3></div>
-      <ul className={styles.attention}>{[...stats.outOfStock, ...stats.lowStock].slice(0, 6).map(item => <li key={item.id} data-tone="warn">
-        <span>{item.title}{skuOf(item) && <> · {skuOf(item)}</>}</span>
-        <strong>{item.attributes.stock ?? 1} left</strong>
-      </li>)}</ul>
-    </section>}
+    <section aria-labelledby="inv" className={styles.invBlock}>
+      <div className={styles.sectionHead}><h3 id="inv">Inventory</h3>
+        <button type="button" className={styles.linkButton} onClick={() => onNavigate('inventory')}>Manage</button></div>
+      <div className={styles.invGrid}>
+        <div>
+          <h4 className={styles.subhead}>Stock value by category</h4>
+          {categories.length === 0 ? <p className={styles.empty}>Publish products to see stock value.</p>
+            : <ul className={styles.cats}>{categories.map(entry => <li key={entry.category}>
+              <span className={styles.catName}>{entry.category}</span>
+              <span className={styles.catUnits}>{entry.units} units</span>
+              <span className={styles.catValue}>{price(entry.valueMinor)}</span>
+              <i style={{ width: `${Math.max(2, Math.round(100 * entry.valueMinor / topValue))}%` }} />
+            </li>)}</ul>}
+        </div>
+        <div>
+          <h4 className={styles.subhead}>Running low</h4>
+          {reorder.length === 0 ? <p className={styles.empty}>Stock levels look healthy.</p>
+            : <ul className={styles.feed}>{reorder.map(item => <li key={item.id}>
+              <div><strong>{item.title}</strong>{skuOf(item) && <span>{skuOf(item)}</span>}</div>
+              <div className={styles.feedEnd}><span className={styles.stockLeft} data-out={(item.attributes.stock ?? 1) === 0}>
+                {item.attributes.stock ?? 1} left</span></div>
+            </li>)}</ul>}
+        </div>
+      </div>
+    </section>
   </>
 }

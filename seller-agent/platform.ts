@@ -158,7 +158,7 @@ export function platformSellerServer(config: Config) {
       if (config.replyDelayMs) await delay(config.replyDelayMs);
       const kind = amountMinor <= bid.amountMinor || firm || proposals.length === 3 ? 'firm' : 'counter';
       return mutate({ path, body: { expectedRevision: bid.revision, expectedListingRevision: item.revision, kind, amountMinor, currency: bid.currency,
-        conditions: 'Payment at meetup' } });
+        conditions: 'Paid in the app with ACP checkout before handover' } });
     }
     const agreed = await api('/deals/' + data.dealId, deal);
     if (agreed.id !== data.dealId || agreed.buyerId !== config.buyerId || agreed.sellerAgentId !== config.sellerAgentId ||

@@ -89,7 +89,7 @@ try {
       }
 
       await conversation(buyers[0], 'floor lamp under RM170', 170, 'LMP-001', [
-        ['propose', 140, 'Cash on meetup in KL.'],
+        ['propose', 140, 'Paid in the app, handover in KL.'],
         ['counter', 175, 'Walnut finish is flawless. Best I can do while I still have three in stock.'],
         ['propose', 160, 'Can meet at KL Sentral this week.'],
       ], 'open')
@@ -100,7 +100,7 @@ try {
         ['firm', 370, 'RM370 firm, meetup at KL Sentral. Hold valid for 20 hours.'],
       ], 'pending')
       await conversation(buyers[2], 'espresso machine under RM250', 250, 'KIT-012', [
-        ['propose', 230, 'Cash on meetup.'],
+        ['propose', 230, 'Paid in the app, then handover.'],
         ['counter', 300, 'Refurbished with a new gasket. Close to my limit.'],
       ], 'closed')
       const dealA = await conversation(buyers[3], 'vintage turntable', 520, 'AUD-003', [
@@ -108,7 +108,7 @@ try {
         ['firm', 500, 'RM500 firm, tested and serviced. Meet at KL Sentral.'],
       ], 'agreed')
       const dealB = await conversation(buyers[4], 'folding bike', 450, 'BIK-001', [
-        ['propose', 420, 'Cash on meetup.'],
+        ['propose', 420, 'Paid in the app, then handover.'],
         ['firm', 440, 'RM440 firm. Includes the original bag.'],
       ], 'agreed')
 

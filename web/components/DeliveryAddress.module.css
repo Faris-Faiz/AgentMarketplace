@@ -1,9 +1,9 @@
 .box { display: grid; gap: 6px; margin: 0 0 12px; }
-.summary { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: white; font-size: .85rem; line-height: 1.35; }
+.summary { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-card); background: white; font-size: .85rem; line-height: 1.35; }
 .summary button { justify-self: start; }
 .auto { font-size: .76rem; color: var(--muted); }
 .auto[data-on='true'] { color: #1f7a3d; font-weight: 600; }
-.add { padding: 8px 10px; border: 2px dashed #b4bccb; border-radius: 10px; background: transparent; color: #56627a; font-weight: 600; text-align: left; }
+.add { padding: 8px 10px; border: 2px dashed #b4bccb; border-radius: var(--radius-card); background: transparent; color: #56627a; font-weight: 600; text-align: left; }
 .add:hover { background: rgba(255, 255, 255, .6); }
 .dialog { width: min(32rem, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 16px; box-shadow: 0 24px 60px rgba(20, 46, 72, .3); color: var(--ink); }
 .dialog::backdrop { background: rgba(20, 30, 48, .45); }
@@ -11,8 +11,8 @@
 .form h2 { margin: 0; }
 .form p { margin: 0; }
 .form label { display: grid; gap: 4px; font-weight: 600; font-size: .9rem; }
-.form input:not([type='checkbox']) { padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-weight: 400; }
+.form input:not([type='checkbox']) { padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius-card); font: inherit; font-weight: 400; }
 .pair { display: grid; grid-template-columns: 1fr 9rem; gap: 12px; }
-.check { grid-template-columns: auto 1fr !important; align-items: start; gap: 10px !important; padding: 12px; border: 1px solid var(--line); border-radius: 12px; font-weight: 400 !important; }
+.check { grid-template-columns: auto 1fr !important; align-items: start; gap: 10px !important; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-card); font-weight: 400 !important; }
 .check input { margin-top: 3px; }
 .actions { display: flex; justify-content: flex-end; gap: 10px; }

@@ -2,7 +2,7 @@
 .heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .heading h2 { margin: 0; }
 .picker { display: grid; gap: 4px; font-size: .85rem; color: var(--muted); }
-.picker select { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
+.picker select { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius-card); font: inherit; }
 .lead { display: flex; gap: 14px; align-items: center; }
 .lead h3 { margin: 0 0 4px; }
 .lead p { margin: 0; }

@@ -129,12 +129,12 @@ export function Inventory({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
           <th className={styles.num}>Stock</th><th>Health</th><th><span className={styles.srOnly}>Actions</span></th></tr></thead>
         <tbody>{shown.map(item => <tr key={item.id}>
           <td className={styles.titleCell}>{item.title}<span className={styles.sku}>{skuOf(item) ?? 'No SKU'}{item.category ? ` · ${item.category}` : ''}</span></td>
-          <td><Chip tone={item.status === 'published' ? 'green' : item.status === 'draft' ? 'orange' : 'grey'}>{item.status}</Chip></td>
-          <td className={styles.num}>{price(item.askingMinor)}</td>
-          <td className={styles.num}>{price(item.floorMinor)}</td>
-          <td className={styles.num}><StockEditor listing={item} onSaved={desk.reload} onError={setError} /></td>
-          <td><StockChip listing={item} /></td>
-          <td><div className={styles.row}>
+          <td data-label="Status"><Chip tone={item.status === 'published' ? 'green' : item.status === 'draft' ? 'orange' : 'grey'}>{item.status}</Chip></td>
+          <td className={styles.num} data-label="Asking">{price(item.askingMinor)}</td>
+          <td className={styles.num} data-label="Minimum">{price(item.floorMinor)}</td>
+          <td className={styles.num} data-label="Stock"><StockEditor listing={item} onSaved={desk.reload} onError={setError} /></td>
+          <td data-label="Health"><StockChip listing={item} /></td>
+          <td className={styles.actionsCell}><div className={styles.row}>
             {item.status === 'draft' && <button type="button" className="button secondary" disabled={publishing === item.id}
               onClick={() => void publish(item)}>Publish</button>}
             <button type="button" className={styles.quietDanger} disabled={deleting === item.id}

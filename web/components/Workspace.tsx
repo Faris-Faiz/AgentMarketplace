@@ -17,12 +17,12 @@ const sections = {
   // The buyer's navigation is their list of chats, shown in the sidebar instead of links.
   buyer: [],
   seller: [
-    ['overview', 'Dashboard', '⌂'],
-    ['assistant', 'Assistant', '✦'],
-    ['conversations', 'Negotiations', '◉'],
-    ['inventory', 'Inventory', '▤'],
-    ['logistics', 'Logistics', '⇄'],
-    ['inbox', 'Inbox', '✉'],
+    ['overview', 'Dashboard'],
+    ['assistant', 'Assistant'],
+    ['conversations', 'Negotiations'],
+    ['inventory', 'Inventory'],
+    ['logistics', 'Logistics'],
+    ['inbox', 'Inbox'],
   ],
 } as const
 // Reachable from buttons and links, but not listed in the navigation.
@@ -31,11 +31,24 @@ const secondary: Record<'buyer' | 'seller', string[]> = {
   seller: ['new-listing', 'meetups', 'listings'],
 }
 
+const iconPaths: Record<string, string> = {
+  overview: 'M4 13h6V4H4v9Zm0 7h6v-4H4v4Zm10 0h6v-9h-6v9Zm0-16v4h6V4h-6Z',
+  assistant: 'M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3Zm7 11l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9L19 14ZM5 15l.7 1.6L7.3 17l-1.6.7L5 19.3l-.7-1.6L2.7 17l1.6-.4L5 15Z',
+  conversations: 'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H11l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z',
+  inventory: 'M3 7.5 12 3l9 4.5v9L12 21l-9-4.5v-9Zm0 0 9 4.5m0 0 9-4.5M12 12v9',
+  logistics: 'M3 6h11v10H3V6Zm11 4h4l3 3v3h-7v-6ZM7 19a1.8 1.8 0 1 0 0-3.6A1.8 1.8 0 0 0 7 19Zm10 0a1.8 1.8 0 1 0 0-3.6 1.8 1.8 0 0 0 0 3.6Z',
+  inbox: 'M3 6h18v12H3V6Zm0 1 9 7 9-7',
+}
+function NavIcon({ id }: { id: string }) {
+  return <svg className="nav-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+    strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={iconPaths[id] ?? iconPaths.overview} /></svg>
+}
+
 function Brand() {
   return (
     <div className="brand">
       <span className="brand-mark" aria-hidden="true" />
-      Agentic Marketplace
+      <span className="brand-name">Agentic Marketplace</span>
     </div>
   )
 }
@@ -118,6 +131,22 @@ export function Workspace() {
   const [token, setToken] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    setCollapsed(localStorage.getItem('sidebar-collapsed') === '1')
+  }, [])
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuOpen])
+  const toggleSidebar = () => setCollapsed(value => {
+    localStorage.setItem('sidebar-collapsed', value ? '0' : '1')
+    return !value
+  })
 
   useEffect(() => {
     setSection(currentSection())
@@ -238,25 +267,36 @@ export function Workspace() {
 
   const links = sections[identity.role]
   const active = links.some(([id]) => id === section) || secondary[identity.role].includes(section) ? section : 'overview'
+  // The buyer's chat is one fixed-height screen: only the conversation scrolls, the composer stays in view.
+  const fill = identity.role === 'buyer' && active === 'overview'
   const shell = (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <Brand />
+    <div className={`app-shell ${fill ? 'fill' : ''}`}>
+      <aside className={`sidebar ${collapsed ? 'collapsed' : ''} ${menuOpen ? 'open' : ''}`} id="sidebar">
+        <div className="sidebar-head">
+          <Brand />
+          <button className="menu-button" type="button" aria-expanded={menuOpen} aria-controls="sidebar-body"
+            onClick={() => setMenuOpen(open => !open)}>
+            <span className="menu-bars" aria-hidden="true" />
+            <span className="visually-hidden">{menuOpen ? 'Close menu' : 'Open menu'}</span>
+          </button>
+        </div>
+        <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+        <div className="sidebar-body" id="sidebar-body"
+          onClickCapture={event => { if ((event.target as HTMLElement).closest('nav, ul')) setMenuOpen(false) }}>
         {identity.role === 'buyer' ? <ChatSidebar current={active === 'overview'} onOpen={() => navigate('overview')} /> : <>
         <p className="nav-label">{identity.role} workspace</p>
         <nav aria-label="Workspace">
           <ul>
-            {links.map(([id, label, icon]) => (
+            {links.map(([id, label]) => (
               <li key={id}>
                 <button
                   className={`nav-link ${active === id ? 'active' : ''}`}
                   aria-current={active === id ? 'page' : undefined}
                   onClick={() => navigate(id)}
+                  title={label}
                 >
-                  <span className="nav-icon" aria-hidden="true">
-                    {icon}
-                  </span>
-                  {label}
+                  <NavIcon id={id} />
+                  <span className="nav-text">{label}</span>
                 </button>
               </li>
             ))}
@@ -266,6 +306,10 @@ export function Workspace() {
         {identity.role === 'buyer' && <><BuyerAddress /><BuyerWallet /></>}
         {identity.role === 'seller' && <SellerSwitcher current={identity.userId} busy={busy}
           onSwitch={id => void signIn({ demoRole: 'seller', demoSeller: id })} />}
+        <button className="sidebar-toggle" onClick={toggleSidebar} aria-expanded={!collapsed} aria-controls="sidebar"
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <span aria-hidden="true">{collapsed ? '»' : '«'}</span><span className="toggle-text">Collapse</span>
+        </button>
         <div className="sidebar-bottom">
           <div className="profile-avatar">
             {identity.displayName.charAt(0).toUpperCase()}
@@ -278,8 +322,9 @@ export function Workspace() {
             Sign out
           </button>
         </div>
+        </div>
       </aside>
-      <main className="main">
+      <main className={`main ${fill ? 'fill' : ''}`}>
         <div className="main-inner">
           {error && (
             <p className="error" role="alert">

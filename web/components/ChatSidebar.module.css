@@ -1,7 +1,7 @@
 .chats { display: grid; gap: 8px; min-height: 0; }
 .chats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-height: 52vh; overflow-y: auto; }
 .chats li { position: relative; }
-.thread { width: 100%; text-align: left; display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 30px 6px 6px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); font-weight: 500; }
+.thread { width: 100%; text-align: left; display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 30px 6px 6px; border: 0; border-radius: var(--radius-card); background: transparent; color: var(--ink); font-weight: 500; }
 .thread strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: .92rem; line-height: 1.25; }
 .thread:hover { background: rgba(255, 255, 255, .6); }
 .thread[aria-current='page'] { background: white; box-shadow: 0 1px 3px rgba(20, 46, 72, .12); }
@@ -15,13 +15,9 @@
 .state[data-state='plan'] i, .state[data-state='reply'] i { background: #f08a1c; }
 .state[data-state='approval'], .state[data-state='meetup'] { color: #b8332a; font-weight: 600; }
 .state[data-state='approval'] i, .state[data-state='meetup'] i { background: #e5483a; }
-.remove { position: absolute; top: 50%; transform: translateY(-50%); right: 4px; opacity: 0; border: 0; background: transparent; color: var(--muted); border-radius: 6px; padding: 2px 6px; }
+.remove { position: absolute; top: 50%; transform: translateY(-50%); right: 4px; opacity: 0; border: 0; background: transparent; color: var(--muted); border-radius: var(--radius-control); padding: 2px 6px; }
 .chats li:hover .remove, .remove:focus-visible { opacity: 1; }
 .remove:hover { color: var(--ink); background: var(--paper); }
-.newChat { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border: 2px dashed #b4bccb; border-radius: 14px; background: transparent; color: #56627a; font-weight: 600; }
+.newChat { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border: 2px dashed #b4bccb; border-radius: var(--radius-card); background: transparent; color: #56627a; font-weight: 600; }
 .newChat span { display: grid; place-items: center; width: 32px; height: 32px; border: 2px dashed #56627a; border-radius: 50%; font-size: 1.2rem; line-height: 1; color: #3b4660; }
 .newChat:hover { background: rgba(255, 255, 255, .6); }
-@media (max-width: 760px) {
-  .chats ul { display: flex; max-height: none; overflow-x: auto; overflow-y: hidden; gap: 6px; padding-bottom: 4px; }
-  .chats li { flex: none; width: 200px; }
-}
