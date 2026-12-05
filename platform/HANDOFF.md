@@ -2,6 +2,10 @@
 
 **Resume at shared staging and harness integration.** The platform, web app and SQLite migration are on `origin/platform/irfan`. The last verified application commit is `a99e313`. All tasks in the SQLite Orca run completed. Shared staging has yet to be deployed, and the team has yet to run the full flow with both real harnesses.
 
+## Combined application in the platform worktree
+
+Local `platform/irfan` includes the frontend redesign (`347c8db`), seller agent (`5289125`) and buyer harness (`91c2118`) together at `00fcaed`. The combined source passed 10 buyer, 9 seller, 8 platform and 3 web tests, platform type checking and the web production build. The buyer harness uses PostgreSQL for its own job queue and exposes an authenticated `POST /internal/jobs` dispatcher endpoint. For the next end-to-end test, connect new buyer requests to that endpoint and have the seller record offers against the same platform negotiation. See the [buyer harness](../buyer-harness/README.md) and the seller integration check below.
+
 ## What works
 
 Fastify serves role-scoped REST endpoints from a durable SQLite database. Next.js provides separate buyer and seller workspaces. A seller publishes a listing and supplies slots. A buyer creates a request, reviews exact terms, approves a deal, and books a meetup. The seller receives an inbox notification and both participants can download ICS files.
