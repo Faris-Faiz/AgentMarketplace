@@ -9,8 +9,8 @@ Project source: [shared conversation](https://chatgpt.com/share/6b1372f9-0abc-83
 | Layer | MVP choice |
 |---|---|
 | Web | Next.js and TypeScript for seller dashboard, buyer requests, approvals, deals and notifications |
-| Platform | Fastify, TypeScript, Zod and generated OpenAPI. PostgreSQL owns listings, offers, approvals and meetups |
-| Background work | PostgreSQL transactional outbox and worker with retry leases for calls, media processing, calendars and notifications |
+| Platform | Fastify, TypeScript, Zod and generated OpenAPI. SQLite on a persistent local volume owns listings, offers, approvals and meetups |
+| Background work | SQLite transactional outbox and worker with retry leases for calls, media processing, calendars and notifications |
 | Agent harness | Two TypeScript workers with explicit workflow steps and typed tools, using OpenAI SDK for inference and A2A JSON-RPC for communication. Pi is suitable for local prompt experiments. Use the typed workflows as the production harness so restarts recover from committed state |
 | Seller intelligence | OpenAI Responses API with `gpt-4o-mini` as the proposed image/text model, JSON Schema output and FFmpeg frame sampling |
 | Voice | Twilio Programmable Voice with bidirectional Media Streams. OpenAI Realtime API with `gpt-realtime-2.1-mini` for live speech-to-speech |

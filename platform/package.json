@@ -1,0 +1,29 @@
+{
+  "name": "marketplace-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "dev": "node --watch src/server.ts",
+    "demo": "npm run db:seed && npm start",
+    "db:migrate": "node db/migrate.ts",
+    "db:seed": "node db/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --import ./db/preload-tests.ts --test",
+    "db:import-postgres": "node db/import-postgres.ts"
+  },
+  "dependencies": {
+    "@fastify/swagger": "^9.9.5",
+    "fastify": "^5.12.8",
+    "fastify-type-provider-zod": "^7.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2"
+  }
+}
