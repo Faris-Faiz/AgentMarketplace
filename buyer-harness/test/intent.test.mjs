@@ -149,9 +149,10 @@ test("a refusal at final intent confirmation prevents an approval request", asyn
   assert.deepEqual(approvals, []);
 });
 
-test("records an unanswered requirement, continues to both sellers and selects the cheaper platform quote", async t => {
+test("an uncertain screen of an explicit unknown excludes that candidate and continues to the cheaper verified quote", async t => {
   const { result, comparisons, approvals, proposals } = await run(t, {
     items: [{ ...item, id: "unknown", sellerAgentId: "A", attributes: {} }, item, { ...item, id: "other", sellerAgentId: "C" }],
+    judge: evidence => ({ result: evidence.type === "listing.answer" ? "uncertain" : "safe" }),
     quotes: { "neg-other": { ...firm, negotiationId: "neg-other", id: "cheaper", amountMinor: 12000 } },
     extra: () => ({ amountMinor: 1, reason: "private seller text" }),
   });
@@ -179,3 +180,23 @@ test("retrying a lost comparison response reuses the evidence and never repeats 
   assert.equal(proposals.length, 1);
   assert.equal(approvals.length, 1);
 });
+
+for (const [scenario, verdict, reply] of [
+  ["a malformed reply", "uncertain", { verifiedAnswers: null }],
+  ["a different negotiation", "uncertain", { negotiationId: "different" }],
+  ["a different unknown field", "uncertain", { unknownFields: ["color"] }],
+  ["a contradictory answer", "uncertain", { verifiedAnswers: [{ field: "folding", value: true }] }],
+  ["a claimed verification", "uncertain", { unknownFields: [], verifiedAnswers: [{ field: "folding", value: true }] }],
+  ["a flagged reply", "prompt_injection", {}],
+]) {
+  test("answer screening gives no specific reason or offer for " + scenario, async t => {
+    const { comparisons, proposals, approvals } = await run(t, {
+      items: [{ ...item, attributes: {} }],
+      judge: evidence => ({ result: evidence.type === "listing.answer" ? verdict : "safe" }),
+      extra: () => reply,
+    });
+    assert.deepEqual(comparisons[0].items, [{ listingId: item.id, outcome: "not_selected" }]);
+    assert.deepEqual(proposals, []);
+    assert.deepEqual(approvals, []);
+  });
+}

@@ -124,7 +124,7 @@ export class Workflow {
     }
   }
 
-  private async requireIntent(
+  private async reviewIntent(
     steps: Steps, name: string, seller: string, stage: "screen" | "confirm",
     request: Request, evidence: unknown,
   ) {
@@ -132,7 +132,16 @@ export class Workflow {
     if (await steps.read<boolean>(blocked)) throw new SellerProtocolError("Seller excluded from buyer request");
     const result = await steps.run(name, () => assessIntent(this.ai, this.model, stage, request, evidence));
     if (result === "prompt_injection") await steps.save(blocked, true);
-    if (result !== "safe") throw new SellerProtocolError("Seller evidence did not pass intent review");
+    return result;
+  }
+
+  private async requireIntent(
+    steps: Steps, name: string, seller: string, stage: "screen" | "confirm",
+    request: Request, evidence: unknown,
+  ) {
+    if (await this.reviewIntent(steps, name, seller, stage, request, evidence) !== "safe") {
+      throw new SellerProtocolError("Seller evidence did not pass intent review");
+    }
   }
 
   private async search(job: Extract<c.Job, { type: "buyer.requested" }>, steps: Steps) {
@@ -218,9 +227,17 @@ export class Workflow {
       const answer = await this.exchange(steps, base + "/questions", seller, negotiation.id, {
         type: "listing.question", negotiationId: negotiation.id, listingId: item.id, questions,
       });
-      await this.requireIntent(steps, base + "/answer-screen", seller, "screen", request, answer);
+      const verdict = await this.reviewIntent(steps, base + "/answer-screen", seller, "screen", request, answer);
       const reply = sellerData(c.listingAnswer, answer);
       if (reply.negotiationId !== negotiation.id) throw new SellerProtocolError("Listing answer binding mismatch");
+      if (verdict !== "safe") {
+        if (verdict === "uncertain") {
+          const unknown = questions.find(field => reply.unknownFields.includes(field) &&
+            !reply.verifiedAnswers.some(answer => answer.field === field));
+          if (unknown !== undefined) return { outcome: "attribute_unverified", requiredAttribute: unknown };
+        }
+        return { outcome: "not_selected" };
+      }
       for (const field of questions) {
         const verified = reply.verifiedAnswers.filter(answer => answer.field === field);
         if (verified.length === 1 && !reply.unknownFields.includes(field)) {
