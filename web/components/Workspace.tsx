@@ -19,14 +19,20 @@ const sections = {
     ['meetups', 'Meetups', '◷'],
   ],
   seller: [
-    ['overview', 'Overview', '⌂'],
-    ['listings', 'My listings', '◫'],
-    ['new-listing', 'New listing', '＋'],
+    ['overview', 'Dashboard', '⌂'],
+    ['assistant', 'Assistant', '✦'],
+    ['conversations', 'Negotiations', '◉'],
+    ['inventory', 'Inventory', '▤'],
+    ['logistics', 'Logistics', '⇄'],
     ['slots', 'Availability', '◷'],
-    ['meetups', 'Meetups', '◎'],
     ['inbox', 'Inbox', '✉'],
   ],
 } as const
+// Reachable from buttons and links, but not listed in the navigation.
+const secondary: Record<'buyer' | 'seller', string[]> = {
+  buyer: [],
+  seller: ['new-listing', 'meetups', 'listings'],
+}
 
 function Brand() {
   return (
@@ -161,8 +167,8 @@ export function Workspace() {
     )
 
   const links = sections[identity.role]
-  const active = links.some(([id]) => id === section) ? section : 'overview'
-  const primary = identity.role === 'buyer' ? 'new-request' : 'new-listing'
+  const active = links.some(([id]) => id === section) || secondary[identity.role].includes(section) ? section : 'overview'
+  const primary = 'new-request'
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -201,21 +207,18 @@ export function Workspace() {
       </aside>
       <main className="main">
         <div className="main-inner">
-          {active === 'overview' && (
+          {active === 'overview' && identity.role === 'buyer' && (
             <section className="hero">
               <div className="hero-copy">
-                <h1>{identity.role === 'buyer' ? 'Your buying desk' : 'Your selling desk'}</h1>
+                <h1>Your buying desk</h1>
                 <p>
-                  {identity.role === 'buyer'
-                    ? 'Set your budget, review the exact offer, and choose where to meet.'
-                    : 'Set your asking price, publish listings, and share times to meet.'}
+                  Set your budget, review the exact offer, and choose where to meet.
                 </p>
                 <button
                   className="button hero-button"
                   onClick={() => navigate(primary)}
                 >
-                  <span aria-hidden="true">＋</span>{' '}
-                  {identity.role === 'buyer' ? 'New request' : 'New listing'}
+                  <span aria-hidden="true">＋</span> New request
                 </button>
               </div>
               <img src="/market-handoff.webp" alt="" className="hero-art" width="1200" height="800" />
@@ -228,7 +231,7 @@ export function Workspace() {
           )}
           <div
             className={
-              active === 'overview'
+              active === 'overview' && identity.role === 'buyer'
                 ? 'workspace-content overview-content'
                 : 'workspace-content'
             }
@@ -236,7 +239,7 @@ export function Workspace() {
             {identity.role === 'buyer' ? (
               <BuyerWorkspace section={active} onNavigate={navigate} />
             ) : (
-              <SellerWorkspace section={active} onNavigate={navigate} />
+              <SellerWorkspace section={active} name={identity.displayName} onNavigate={navigate} />
             )}
           </div>
         </div>

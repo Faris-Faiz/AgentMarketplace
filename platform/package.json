@@ -12,6 +12,7 @@
     "demo": "npm run db:seed && npm start",
     "db:migrate": "node db/migrate.ts",
     "db:seed": "node db/seed.ts",
+    "db:seed-market": "node db/seed-market.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./db/preload-tests.ts --test",
     "db:import-postgres": "node db/import-postgres.ts"
