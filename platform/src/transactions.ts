@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg'
 import { z } from 'zod'
+import { listing } from './catalog.ts'
 import { actor, db, fail, tx } from './shared.ts'
 import type { Actor, App } from './shared.ts'
 
@@ -29,6 +30,17 @@ const deal = terms.extend({
   id: uuid, approvalId: uuid, negotiationId: uuid, buyerId: uuid, sellerId: uuid,
   listingId: uuid, offerId: uuid, offerRevision: revision, approvedAt: timestamp,
   meetupId: uuid.nullable(), calendarSyncStatus: z.literal('pending').nullable(),
+})
+const workspaceLimit = 50
+const workspace = z.object({
+  role: z.enum(['buyer', 'seller']),
+  approvals: z.array(approval.pick({ id: true, negotiationId: true, listingId: true, itemTitle: true,
+    amountMinor: true, currency: true, conditions: true, offerRevision: true, expiresAt: true,
+    status: true, dealId: true })).max(workspaceLimit),
+  deals: z.array(deal.pick({ id: true, listingId: true, itemTitle: true, amountMinor: true,
+    currency: true, meetupId: true })).max(workspaceLimit),
+  listings: z.array(listing.pick({ id: true, title: true, status: true, revision: true,
+    askingMinor: true, currency: true })).max(workspaceLimit),
 })
 const negotiationFields = `n.id, n.buyer_request_id AS "buyerRequestId", n.listing_id AS "listingId",
   n.buyer_id AS "buyerId", n.seller_id AS "sellerId", n.revision, n.status, n.close_reason AS "closeReason"`
@@ -97,6 +109,36 @@ async function releaseInactive(c: PoolClient, listingId: string) {
 }
 
 export function registerTransactions(app: App) {
+  app.get('/v1/workspace', { schema: {
+    security: [{ sessionCookie: [] }, { sessionHeader: [] }],
+    querystring: z.strictObject({}), response: { 200: workspace },
+  } }, async req => {
+    const who = actor(req)
+    if (who.kind !== 'user') fail(403, 'FORBIDDEN', 'Signed-in user required')
+    return tx(async c => {
+      await c.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
+      const args = [who.userId, workspaceLimit]
+      const { rows: deals } = await c.query(`SELECT d.id, d.listing_id AS "listingId",
+        o.item_title AS "itemTitle", o.amount_minor AS "amountMinor", o.currency, m.id AS "meetupId"
+        FROM deals d JOIN offers o ON o.id = d.offer_id JOIN approvals a ON a.id = d.approval_id
+        LEFT JOIN meetups m ON m.deal_id = d.id AND m.status = 'confirmed'
+        WHERE d.${participant(who)} = $1 ORDER BY a.decided_at DESC, d.id LIMIT $2`, args)
+      if (who.role === 'seller') {
+        const { rows: listings } = await c.query(`SELECT id, title, status, revision, asking_minor AS "askingMinor",
+          'MYR' AS currency FROM listings WHERE seller_id = $1 ORDER BY id LIMIT $2`, args)
+        return { role: who.role, deals, listings, approvals: [] }
+      }
+      const { rows: approvals } = await c.query(`SELECT * FROM (
+        SELECT a.id, n.id AS "negotiationId", a.listing_id AS "listingId", o.revision AS "offerRevision",
+          o.item_title AS "itemTitle", o.amount_minor AS "amountMinor", o.currency, o.conditions,
+          to_json(o.expires_at) AS "expiresAt", ${effectiveStatus} AS status, d.id AS "dealId",
+          COALESCE(a.decided_at, o.expires_at) AS sort_time
+        ${approvalFrom} LEFT JOIN deals d ON d.approval_id = a.id WHERE n.buyer_id = $1
+      ) summary ORDER BY (status = 'pending') DESC, sort_time DESC, id LIMIT $2`, args)
+      return { role: who.role, deals, approvals, listings: [] }
+    })
+  })
+
   app.post('/v1/negotiations', {
     schema: { body: z.strictObject({ buyerRequestId: uuid, listingId: uuid }), response: { 201: negotiation } },
   }, async (req, reply) => {

@@ -21,7 +21,7 @@ const listingDetails = z.object({
   attributes,
   askingMinor: money,
 })
-const listing = listingDetails.extend({
+export const listing = listingDetails.extend({
   id: uuid, sellerId: uuid, currency, revision,
   status: z.enum(['draft', 'published', 'sold', 'archived']),
 })

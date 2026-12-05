@@ -133,6 +133,12 @@ test('meetup selection, booking races, retries and participant access', async t 
   assert.notEqual(sellerRead.json().calendarEventId, confirmed.calendarEventId)
   const dealRead = await send('GET', `/v1/deals/${winner.dealId}`, winner.buyer.session)
   expectStatus(dealRead, 200)
+  const workspaceDeal = async () => {
+    const response = await send('GET', '/v1/workspace', winner.buyer.session)
+    expectStatus(response, 200)
+    return response.json().deals.find((d: { id: string }) => d.id === winner.dealId)
+  }
+  assert.equal((await workspaceDeal()).meetupId, confirmed.id)
   assert.equal(dealRead.json().meetupId, confirmed.id)
   assert.equal(dealRead.json().calendarSyncStatus, 'pending')
   expectStatus(await send('GET', meetupUrl, loser.buyer.session), 404)
@@ -173,6 +179,7 @@ test('meetup selection, booking races, retries and participant access', async t 
   const cancel = await send('POST', cancelUrl, seller.session, canceled, cancelKey)
   expectStatus(cancel, 200)
   assert.equal(cancel.json().bookingVersion, 2)
+  assert.equal((await workspaceDeal()).meetupId, null)
   const cancelReplay = await send('POST', cancelUrl, seller.session, canceled, cancelKey)
   expectStatus(cancelReplay, 200)
   assert.deepEqual(cancelReplay.json(), cancel.json())
