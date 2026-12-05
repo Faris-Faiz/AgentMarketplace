@@ -302,22 +302,29 @@ function PaymentPanel({ id, userId, version, refresh }: {
 
   return <article className="card">
     <ReadResult read={read} loading="Checking payment…">
-      {payment => !payment.enabled ? <p className="muted">Payment is arranged at the meetup.</p> : payment.status === 'paid' ? (
-        <p className="status" role="status">Paid {money(payment.amountMinor, payment.currency)} — thank you.</p>
+      {payment => !payment.enabled ? <>
+        <h3>Agentic checkout <span className="acp-tag">ACP</span></h3>
+        <p className="error" role="alert">Payments are not set up on this platform, so this deal cannot be paid yet. Ask the platform owner to configure Stripe.</p>
+      </> : payment.status === 'paid' ? (
+        <>
+          <h3>Agentic checkout <span className="acp-tag">ACP</span></h3>
+          <p className="status" role="status">Paid {money(payment.amountMinor, payment.currency)}. Your agent completed checkout.</p>
+        </>
       ) : <>
-        <h3>Pay securely</h3>
+        <h3>Agentic checkout <span className="acp-tag">ACP</span></h3>
+        <p>Your agent has opened checkout for exactly the {money(payment.amountMinor, payment.currency)} you approved. Confirm and it pays on your behalf.</p>
         {saved && <>
-          <p>Pay {money(payment.amountMinor, payment.currency)} with your saved {saved.brand.toUpperCase()} ending {saved.last4}. You approved exactly this amount, so there is nothing to type.</p>
           <button type="button" className="button" disabled={write.busy || redirecting || checking} onClick={paySaved}>
-            {write.busy ? 'Paying…' : `Pay ${money(payment.amountMinor, payment.currency)} with saved card`}
+            {write.busy ? 'Paying…' : `Confirm and pay ${money(payment.amountMinor, payment.currency)}`}
           </button>
-          <p className="muted">Or <button type="button" className="linkish" disabled={write.busy || redirecting || checking} onClick={pay}>use a different card on Stripe’s page</button>.</p>
+          <p className="muted">Charged to your saved {saved.brand.toUpperCase()} ending {saved.last4}. Or <button type="button" className="linkish" disabled={write.busy || redirecting || checking} onClick={pay}>use a different card on Stripe’s page</button>.</p>
         </>}
         {!saved && <>
-        <p>Pay {money(payment.amountMinor, payment.currency)} by card or ChatGPT Wallet on Stripe’s checkout page. We never see your card details. Save a card in the sidebar to skip this next time.</p>
-        <button type="button" className="button" disabled={write.busy || redirecting || checking} onClick={pay}>
-          {checking ? 'Confirming payment…' : redirecting ? 'Opening checkout…' : `Pay ${money(payment.amountMinor, payment.currency)}`}
-        </button></>}
+          <button type="button" className="button" disabled={write.busy || redirecting || checking} onClick={pay}>
+            {checking ? 'Confirming payment…' : redirecting ? 'Opening checkout…' : `Confirm and pay ${money(payment.amountMinor, payment.currency)}`}
+          </button>
+          <p className="muted">You pay on Stripe’s checkout page and we never see your card details. Save a card in the sidebar to skip this next time.</p>
+        </>}
         {new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search).has('payCanceled') &&
           <p className="muted">Checkout was canceled. You can try again whenever you’re ready.</p>}
       </>}

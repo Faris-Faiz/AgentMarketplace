@@ -17,7 +17,7 @@ type Shop = {
 }
 
 const honest = (title: string, condition: string) =>
-  `${title}. Condition: ${condition}. Inspect and test it in person; pay at the meetup.`
+  `${title}. Condition: ${condition}. Pay in the app with ACP checkout, then inspect and collect it at the handover.`
 
 const shops: Shop[] = [
   { key: '11', name: 'Bukit Bintang Builders', persona: 'honest', venue: 'Pavilion KL, Level 1 entrance',

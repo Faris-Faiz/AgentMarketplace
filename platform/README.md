@@ -79,7 +79,7 @@ negotiation=$(post /negotiations "$buyer_agent" \
 negotiation_id=$(printf '%s' "$negotiation" | jq -r .id)
 revision=$(printf '%s' "$negotiation" | jq -r .revision)
 offer=$(post "/negotiations/$negotiation_id/offers" "$seller_agent" \
-  "$(jq -cn --argjson revision "$revision" '{kind:"firm",amountMinor:12900,currency:"MYR",conditions:"Payment at meetup",expectedRevision:$revision}')")
+  "$(jq -cn --argjson revision "$revision" '{kind:"firm",amountMinor:12900,currency:"MYR",conditions:"Paid in the app with ACP checkout before handover",expectedRevision:$revision}')")
 offer_id=$(printf '%s' "$offer" | jq -r .id)
 offer_revision=$(printf '%s' "$offer" | jq -r .revision)
 approval=$(post "/negotiations/$negotiation_id/approvals" "$buyer_agent" \

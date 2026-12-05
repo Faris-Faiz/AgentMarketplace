@@ -409,3 +409,5 @@ input::placeholder { color: #647688; }
 .wallet-add { padding: 8px 10px; border: 2px dashed #b4bccb; border-radius: var(--radius-card); background: transparent; color: #56627a; font-weight: 600; text-align: left; }
 .wallet-add:hover { background: rgba(255, 255, 255, .6); }
 .linkish { border: 0; background: none; padding: 0; color: var(--accent, #2f76d1); text-decoration: underline; font: inherit; cursor: pointer; }
+
+.acp-tag { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--ice); color: #163e6b; font: 700 .72rem/1.4 'DM Sans', system-ui, sans-serif; letter-spacing: .06em; vertical-align: middle; }

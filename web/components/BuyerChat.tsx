@@ -117,7 +117,7 @@ function RequestSection({ request, heading, onActivity, renderOffer, renderPayme
   const approvals = (snapshot?.approvals ?? []).filter(item => related.has(item.id))
   const live = approvals.find(item => item.status === 'pending') ?? approvals[0]
   const deal = live?.dealId ? snapshot?.deals.find(item => item.id === live.dealId) : undefined
-  const mustPay = !!deal && live?.status === 'approved' && (payment === null || (payment.enabled && payment.status !== 'paid'))
+  const mustPay = !!deal && live?.status === 'approved' && payment?.status !== 'paid'
   const found = matches > 0 || approvals.length > 0
   const decided = !!live && live.status !== 'pending'
   const booked = !!deal?.meetupId
@@ -129,7 +129,7 @@ function RequestSection({ request, heading, onActivity, renderOffer, renderPayme
     { label: live?.status === 'declined' ? 'You declined the offer' : live?.status === 'stale' || live?.status === 'expired' ? 'Offer is no longer valid' : 'Your approval',
       detail: live?.status === 'pending' ? 'An offer is waiting for you' : undefined,
       state: decided ? 'done' as const : live ? 'active' as const : 'todo' as const },
-    ...(payment?.enabled ? [{ label: 'Pay securely', state: payment.status === 'paid' ? 'done' as const : live?.status === 'approved' ? 'active' as const : 'todo' as const }] : []),
+    { label: 'Agentic checkout (ACP)', state: payment?.status === 'paid' ? 'done' as const : live?.status === 'approved' ? 'active' as const : 'todo' as const },
     { label: 'Book a meetup', state: booked ? 'done' as const : live?.status === 'approved' && !mustPay ? 'active' as const : 'todo' as const },
   ]
   return <section className={styles.request} aria-label={heading ?? 'Your request'}>
@@ -141,8 +141,8 @@ function RequestSection({ request, heading, onActivity, renderOffer, renderPayme
     {!canceled && <NegotiationFeed requestId={request.id} onActivity={onActivity} />}
     {live && <div className={styles.embed}>{renderOffer(live.id)}</div>}
     {deal && live?.status === 'approved' && <div className={styles.embed}>
-      <p className={styles.bubble + ' ' + styles.agent}>{deal.meetupId ? 'All set — here’s your meetup.' : mustPay ? 'Approved! Next, pay securely, then we’ll pick a meetup.' : 'Approved! Pick a time and place to meet.'}</p>
-      {(mustPay || payment?.enabled) && renderPayment(deal.id)}
+      <p className={styles.bubble + ' ' + styles.agent}>{deal.meetupId ? 'All set — here’s your meetup.' : mustPay ? 'Approved! Your agent has opened checkout. Confirm below, then we’ll arrange the handover.' : 'Paid. Pick a time and place for the handover.'}</p>
+      {renderPayment(deal.id)}
       {!mustPay && renderMeetup(deal.id)}
     </div>}
   </section>
