@@ -5,7 +5,7 @@ import type { FormEvent } from 'react'
 import { ApiError, api, apiUrl } from '../lib/api'
 import { errorMessage, price, readPages, useDesk, useSellerRead } from '../lib/seller-data'
 import type { ReadState } from '../lib/seller-data'
-import { kualaLumpurInstant, rmToMinor, sellerTimeZone } from './seller-inputs'
+import { rmToMinor, sellerTimeZone } from './seller-inputs'
 import styles from './SellerWorkspace.module.css'
 import { Assistant } from './seller/Assistant'
 import { ControlRoom } from './seller/ControlRoom'
@@ -31,7 +31,6 @@ type Deal = {
 type Workspace = { role: 'buyer' | 'seller'; listings: Listing[]; deals: Deal[] }
 type Agent = { id: string; name: string; role: 'buyer' | 'seller' }
 type TimeWindow = { venue: string; startsAt: string; endsAt: string; timeZone: string }
-type Slot = TimeWindow & { id: string }
 type Meetup = TimeWindow & { status: 'confirmed' | 'canceled'; cancelReason: string | null }
 type Notification = {
   id: string
@@ -118,12 +117,10 @@ function SellerForms({ section, onNavigate }: { section: string; onNavigate: (se
   const writing = useRef(false)
 
   const needsWorkspace = section === 'meetups'
-  const needsAgent = section === 'new-listing' || section === 'slots'
+  const needsAgent = section === 'new-listing'
   const workspace = useSellerRead<Workspace>(needsWorkspace ? '/v1/workspace' : null, refresh)
   const agents = useSellerRead<{ items: Agent[] }>(needsAgent ? '/v1/agents' : null, refresh)
   const agent = agents.data?.items.find(item => item.role === 'seller')
-  const slotPath = agent ? `/v1/agents/${agent.id}/meetup-slots` : null
-  const slots = useSellerRead(section === 'slots' ? slotPath : null, refresh, readPages<Slot>)
   const inbox = useSellerRead(section === 'inbox' ? '/v1/notifications' : null, refresh, readPages<Notification>)
   const reload = () => setRefresh(value => value + 1)
   const disabled = busy || Boolean(retryWrite)
@@ -215,32 +212,10 @@ function SellerForms({ section, onNavigate }: { section: string; onNavigate: (se
     })
   }
 
-  function saveSlot(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!slotPath) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const startsAt = kualaLumpurInstant(String(fields.get('startsAt')))
-    const endsAt = kualaLumpurInstant(String(fields.get('endsAt')))
-    setNotice('')
-    if (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) {
-      setError('Enter valid Kuala Lumpur times with an end after the start.')
-      return
-    }
-    mutate({
-      path: slotPath, method: 'POST',
-      body: { venue: String(fields.get('venue')).trim(), startsAt, endsAt, timeZone: sellerTimeZone },
-      complete: () => {
-        form.reset()
-        setNotice('Meetup slot saved.')
-      },
-    })
-  }
-
   const deals = workspace.data?.deals
   const labels: Record<string, string> = {
     'new-listing': 'Create listing draft',
-    slots: 'Meetup slots', meetups: 'Your meetups', inbox: 'Notifications',
+    meetups: 'Your meetups', inbox: 'Notifications',
   }
 
   return <section className="panel" aria-labelledby="seller-section-title">
@@ -274,27 +249,6 @@ function SellerForms({ section, onNavigate }: { section: string; onNavigate: (se
         <button className="button" type="submit">Save draft</button>
       </fieldset>
     </form>}
-
-    {section === 'slots' && <>
-      {agent && <form className={styles.form} onSubmit={saveSlot}>
-        <fieldset className="card" disabled={disabled}>
-          <legend>Add availability in Kuala Lumpur (UTC+08:00)</legend>
-          <label className="field">Venue<input name="venue" required maxLength={120} /></label>
-          <label className="field">Starts<input name="startsAt" type="datetime-local" required /></label>
-          <label className="field">Ends<input name="endsAt" type="datetime-local" required /></label>
-          <button className="button" type="submit">Save slot</button>
-        </fieldset>
-      </form>}
-      <ReadFeedback state={slots} />
-      {slots.data && (slots.data.length === 0
-        ? <p className="muted">You have no meetup slots yet.</p>
-        : <div className="card-grid">{[...slots.data]
-          .sort((left, right) => left.startsAt.localeCompare(right.startsAt))
-          .map(slot => <article className="card" key={slot.id}>
-            <TimeWindowDetails window={slot} />
-            <p>Slot ID <code className={styles.slotId}>{slot.id}</code></p>
-          </article>)}</div>)}
-    </>}
 
     {section === 'meetups' && deals && (deals.length === 0
       ? <p className="muted">You have no deals with meetups to arrange yet.</p>

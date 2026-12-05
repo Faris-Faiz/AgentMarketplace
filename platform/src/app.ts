@@ -12,6 +12,7 @@ import { registerMeetups } from './meetups.ts'
 import { registerPayments } from './payments.ts'
 import { actor, ApiError, beginWrite, db, fail, hash, isBusy, transaction } from './shared.ts'
 import { registerTransactions } from './transactions.ts'
+import { registerVoice } from './voice.ts'
 
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const idempotencyKey = z.string().regex(/^[!-~]{1,128}$/)
@@ -157,6 +158,7 @@ export async function buildApp({ logger = false, buyerDispatch }: { logger?: boo
   if (buyerDispatch) startBuyerDispatch(app, buyerDispatch)
   registerMeetups(app)
   registerPayments(app)
+  registerVoice(app, buyerDispatch?.buyerId)
   registerChats(app)
   return app
 }

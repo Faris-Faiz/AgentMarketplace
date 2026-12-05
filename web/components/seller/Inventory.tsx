@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { csvCell } from '../../lib/csv'
+import { api } from '../../lib/api'
 import { errorMessage, price, write } from '../../lib/seller-data'
 import type { Desk } from '../../lib/seller-data'
 import { reorderLevelOf, skuOf, stockOf, stockState } from '../../lib/seller-metrics'
@@ -50,6 +51,7 @@ export function Inventory({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [publishing, setPublishing] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<string | null>(null)
 
   const shown = desk.listings.filter(item => {
     const text = `${item.title} ${skuOf(item) ?? ''} ${item.category ?? ''}`.toLowerCase()
@@ -70,6 +72,22 @@ export function Inventory({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
       setError(errorMessage(failure))
     } finally {
       setPublishing(null)
+    }
+  }
+
+  async function remove(item: InventoryListing) {
+    if (!confirm(`Delete “${item.title}”? Buyers will no longer see it.`)) return
+    setDeleting(item.id)
+    setError('')
+    setNotice('')
+    try {
+      await api(`/v1/listings/${item.id}`, { method: 'DELETE', headers: { 'Idempotency-Key': crypto.randomUUID() } })
+      setNotice(`${item.title} was deleted.`)
+      desk.reload()
+    } catch (failure) {
+      setError(errorMessage(failure))
+    } finally {
+      setDeleting(null)
     }
   }
 
@@ -116,8 +134,12 @@ export function Inventory({ desk, onNavigate }: { desk: Desk; onNavigate: (secti
           <td className={styles.num}>{price(item.floorMinor)}</td>
           <td className={styles.num}><StockEditor listing={item} onSaved={desk.reload} onError={setError} /></td>
           <td><StockChip listing={item} /></td>
-          <td>{item.status === 'draft' && <button type="button" className="button secondary" disabled={publishing === item.id}
-            onClick={() => void publish(item)}>Publish</button>}</td>
+          <td><div className={styles.row}>
+            {item.status === 'draft' && <button type="button" className="button secondary" disabled={publishing === item.id}
+              onClick={() => void publish(item)}>Publish</button>}
+            <button type="button" className="button secondary" disabled={deleting === item.id}
+              aria-label={`Delete ${item.title}`} onClick={() => void remove(item)}>Delete</button>
+          </div></td>
         </tr>)}</tbody>
       </table>{shown.length === 0 && <p className={styles.empty} style={{ padding: '0 14px' }}>No products match these filters.</p>}</div>}
   </>

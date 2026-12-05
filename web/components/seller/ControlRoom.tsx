@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { api } from '../../lib/api'
 import { price, useSellerRead } from '../../lib/seller-data'
 import type { Desk } from '../../lib/seller-data'
 import { phaseLabel, phaseOf, transcript, turnOf } from '../../lib/seller-metrics'
@@ -14,6 +15,70 @@ function useOffers(conversation: Conversation | undefined, enabled = true) {
   // Refetch only when the conversation actually moved, not on every poll.
   const stamp = conversation ? conversation.offerCount * 10 + (conversation.status === 'open' ? 0 : 1) + (conversation.approvalStatus ? 2 : 0) : 0
   return useSellerRead<{ items: Offer[] }>(conversation && enabled ? `/v1/negotiations/${conversation.id}/offers?limit=100` : null, stamp)
+}
+
+type AuditEvent = {
+  id: number; at: string; actor: 'buyer_agent' | 'seller_agent' | 'buyer' | 'system'
+  kind: 'opened' | 'message' | 'offer' | 'closed' | 'approval_requested' | 'decision'
+  body: Record<string, any>; private: boolean
+}
+
+/** Follows a negotiation's event log live: only events after the last one seen are fetched, every 2.5 seconds. */
+function useEvents(negotiationId: string) {
+  const [events, setEvents] = useState<AuditEvent[] | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    setEvents(null)
+    setError('')
+    let stopped = false
+    let after = 0
+    const load = async () => {
+      if (document.visibilityState === 'hidden') return
+      try {
+        const { items } = await api<{ items: AuditEvent[] }>(`/v1/negotiations/${negotiationId}/events?after=${after}`)
+        if (stopped) return
+        setError('')
+        if (items.length) {
+          after = items[items.length - 1].id
+          setEvents(previous => [...(previous ?? []), ...items])
+        } else setEvents(previous => previous ?? [])
+      } catch (caught) {
+        if (!stopped) setError(caught instanceof Error ? caught.message : 'Could not load the conversation.')
+      }
+    }
+    void load()
+    const timer = setInterval(load, 2500)
+    return () => { stopped = true; clearInterval(timer) }
+  }, [negotiationId])
+  return { events, error }
+}
+
+const offerWord: Record<string, string> = { propose: 'Offer', counter: 'Counter-offer', firm: 'Firm offer' }
+const clock = (instant: string) => new Intl.DateTimeFormat('en-MY', { timeStyle: 'medium', timeZone: 'Asia/Kuala_Lumpur' }).format(new Date(instant))
+
+function EventLine({ event }: { event: AuditEvent }) {
+  const body = event.body
+  const time = <time dateTime={event.at}>{clock(event.at)}</time>
+  const mine = event.actor === 'seller_agent'
+  if (event.kind === 'opened') return <p className={styles.systemNote}>The buyer's agent opened this conversation · {time}</p>
+  if (event.kind === 'closed') return <p className={styles.systemNote} data-tone="grey">Closed: {String(body.reason ?? 'no reason given')} · {time}</p>
+  if (event.kind === 'approval_requested') return <p className={styles.systemNote}>Final terms sent to the buyer for approval at {price(body.amountMinor)} · {time}</p>
+  if (event.kind === 'decision') return <p className={styles.systemNote} data-tone={body.decision === 'yes' ? 'green' : 'grey'}>
+    The buyer {body.decision === 'yes' ? 'approved' : 'declined'} {price(body.amountMinor)} · {time}</p>
+  const who = event.actor === 'buyer_agent' ? 'Buyer agent' : 'Your agent'
+  if (event.kind === 'offer') return <div className={styles.line} data-side={mine ? 'seller' : 'buyer'}>
+    <small>{who} · {offerWord[body.offerKind] ?? 'Offer'} · {time}</small>
+    <div className={styles.bubble}><span className={styles.amount}>{price(body.amountMinor)}</span>{body.conditions && <span>{String(body.conditions)}</span>}</div>
+  </div>
+  return <>
+    <div className={styles.line} data-side={mine ? 'seller' : 'buyer'}>
+      <small>{who}{event.private ? ' · reasoning only you can see' : ` · ${String(body.topic ?? 'message')}`} · {time}</small>
+      <div className={styles.bubble} style={event.private ? { borderStyle: 'dashed', fontStyle: 'italic' } : undefined}>{String(body.text)}</div>
+    </div>
+    {body.reply && <div className={styles.line} data-side={mine ? 'buyer' : 'seller'}>
+      <small>{mine ? 'Buyer agent' : 'Your agent'}</small><div className={styles.bubble}>{String(body.reply)}</div>
+    </div>}
+  </>
 }
 
 function PriceMeter({ conversation, listing }: { conversation: Conversation; listing: InventoryListing | undefined }) {
@@ -84,14 +149,14 @@ function Thread({ conversation, listing, onBack, onNavigate }: {
   conversation: Conversation; listing: InventoryListing | undefined; onBack: () => void; onNavigate: (section: string) => void
 }) {
   const offers = useOffers(conversation)
-  const messages = transcript(offers.data?.items ?? [], price)
+  const feed = useEvents(conversation.id)
   const phase = phaseOf(conversation)
   const body = useRef<HTMLDivElement>(null)
   const last = offers.data?.items.at(-1)
   const agentTurn = phase === 'negotiating' && conversation.lastOffer?.actor === 'buyer'
   useEffect(() => {
     body.current?.scrollTo({ top: body.current.scrollHeight })
-  }, [conversation.id, messages.length, phase])
+  }, [conversation.id, feed.events?.length, phase])
 
   return <section className={styles.chatPane} aria-label={`Conversation with ${conversation.counterpartAlias}`}>
     <header className={styles.chatHead}>
@@ -104,14 +169,11 @@ function Thread({ conversation, listing, onBack, onNavigate }: {
       <PhaseChip phase={phase} />
     </header>
     <div className={styles.chatBody} ref={body} role="log" aria-live="polite">
-      {offers.loading && !offers.data && <p className="muted" role="status">Loading conversation…</p>}
-      {offers.error && <p className="error" role="alert">{offers.error}</p>}
+      {!feed.events && !feed.error && <p className="muted" role="status">Loading conversation…</p>}
+      {feed.error && <p className="error" role="alert">{feed.error}</p>}
       <p className={styles.systemNote}>Your seller agent is negotiating on your behalf within your price range.</p>
-      {offers.data && messages.length === 0 && <p className={styles.systemNote}>The buyer's agent has not made an offer yet.</p>}
-      {messages.map((message, index) => <div key={message.id} className={styles.line} data-side={message.side}>
-        <small>{message.side === 'buyer' ? 'Buyer agent' : 'Your agent'} · step {index + 1}</small>
-        <div className={styles.bubble}><span className={styles.amount}>{message.headline}</span>{message.detail && <span>{message.detail}</span>}</div>
-      </div>)}
+      {feed.events?.length === 0 && <p className={styles.systemNote}>Nothing has been said yet.</p>}
+      {feed.events?.map(event => <EventLine key={event.id} event={event} />)}
       {agentTurn && <div className={styles.line} data-side="seller" role="status">
         <small>Your agent</small><div className={styles.bubble}><span className={styles.typing} aria-label="Your agent is writing a reply"><i /><i /><i /></span></div></div>}
       {phase === 'negotiating' && !agentTurn && conversation.lastOffer && <p className={styles.systemNote}>Waiting for the buyer's agent to respond.</p>}
