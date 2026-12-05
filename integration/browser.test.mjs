@@ -82,24 +82,24 @@ test('two browser sessions trade across both workers and recover while the buyer
       try { docker('exec', postgres, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres'); break }
       catch (error) { if (n >= 100) throw error; await delay(200) }
     }
-    const apiEnv = { PORT: String(apiPort), HOST: '127.0.0.1', SQLITE_PATH: filename,
+    const apiEnv = { PLATFORM_PORT: String(apiPort), HOST: '127.0.0.1', SQLITE_PATH: filename,
       BUYER_WORKER_ORIGIN: origin(buyerPort), BUYER_USER_ID: demo.buyer.userId, DISPATCHER_TOKEN: dispatchToken }
     const api = start('platform', ['src/server.ts'], apiEnv)
     await ready(origin(apiPort) + '/healthz', api)
     const seller = start('seller-agent', ['start-platform.ts'], {
-      ...modelEnv, PORT: String(sellerPort), PLATFORM_ORIGIN: origin(apiPort), PLATFORM_TOKEN: demo.seller.agentToken,
+      ...modelEnv, SELLER_PORT: String(sellerPort), PLATFORM_ORIGIN: origin(apiPort), SELLER_PLATFORM_TOKEN: demo.seller.agentToken,
       SELLER_AGENT_ID: demo.seller.agentId, BUYER_USER_ID: demo.buyer.userId, BUYER_PEER_TOKEN: peerToken,
       SELLER_DB_PATH: join(dir, 'seller.sqlite'),
     })
     await ready(origin(sellerPort) + '/.well-known/agent-card.json', seller)
-    const buyerEnv = { ...modelEnv, PORT: String(buyerPort), PLATFORM_ORIGIN: origin(apiPort),
-      PLATFORM_TOKEN: demo.buyer.agentToken, DISPATCHER_TOKEN: dispatchToken, BUYER_ORIGIN: origin(buyerPort),
+    const buyerEnv = { ...modelEnv, BUYER_PORT: String(buyerPort), PLATFORM_ORIGIN: origin(apiPort),
+      BUYER_PLATFORM_TOKEN: demo.buyer.agentToken, DISPATCHER_TOKEN: dispatchToken, BUYER_ORIGIN: origin(buyerPort),
       SELLER_PEERS: JSON.stringify({ [demo.seller.agentId]: { endpoint: origin(sellerPort) + '/a2a', token: peerToken } }),
       DATABASE_URL: 'postgresql://postgres:' + password + '@127.0.0.1:' + pgPort + '/postgres' }
     const buyer = start('buyer-harness', ['dist/index.js'], buyerEnv)
     await ready(origin(buyerPort) + '/.well-known/agent-card.json', buyer)
     const web = start('web', ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(webPort)],
-      { PLATFORM_URL: origin(apiPort) })
+      { PLATFORM_ORIGIN: origin(apiPort) })
     await ready(origin(webPort), web)
     browser = await chromium.launch({ channel: 'chrome', headless: true })
     async function login(role) {

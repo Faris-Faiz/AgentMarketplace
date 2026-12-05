@@ -12,10 +12,9 @@ type Identity = {
 }
 const sections = {
   buyer: [
-    ['overview', 'Overview', '⌂'],
-    ['requests', 'My requests', '◫'],
-    ['new-request', 'New request', '＋'],
-    ['approvals', 'Approvals', '✓'],
+    ['overview', 'Chat', '✎'],
+    ['pod', 'Agent pod', '◉'],
+    ['requests', 'Requests', '◫'],
     ['meetups', 'Meetups', '◷'],
   ],
   seller: [
@@ -30,7 +29,7 @@ const sections = {
 } as const
 // Reachable from buttons and links, but not listed in the navigation.
 const secondary: Record<'buyer' | 'seller', string[]> = {
-  buyer: [],
+  buyer: ['approvals'],
   seller: ['new-listing', 'meetups', 'listings'],
 }
 
@@ -83,13 +82,16 @@ export function Workspace() {
 
   async function login(event: React.FormEvent) {
     event.preventDefault()
+    await signIn({ sessionToken: token.trim() })
+  }
+  async function signIn(credentials: { sessionToken: string } | { demoRole: 'buyer' | 'seller' }) {
     setBusy(true)
     setError('')
     try {
       const response = await fetch('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionToken: token.trim() }),
+        body: JSON.stringify(credentials),
       })
       const body = await response.json()
       if (!response.ok) throw new Error(body.message || 'Sign in failed.')
@@ -131,6 +133,11 @@ export function Workspace() {
             <p className="intro">Give your agent a buying brief or list something for sale. Review the final terms before a purchase goes ahead.</p>
             <form className="session-form" onSubmit={login}>
               <h2>Workspace sign-in</h2>
+              <div className="role-buttons">
+                <button type="button" className="button" disabled={busy} onClick={() => signIn({ demoRole: 'buyer' })}>Log in as buyer</button>
+                <button type="button" className="button secondary" disabled={busy} onClick={() => signIn({ demoRole: 'seller' })}>Log in as seller</button>
+              </div>
+              <p className="hint">Or paste a session token:</p>
               <label className="field" htmlFor="session-token">Demo session token</label>
               <input
                 id="session-token"
@@ -168,7 +175,6 @@ export function Workspace() {
 
   const links = sections[identity.role]
   const active = links.some(([id]) => id === section) || secondary[identity.role].includes(section) ? section : 'overview'
-  const primary = 'new-request'
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -207,23 +213,6 @@ export function Workspace() {
       </aside>
       <main className="main">
         <div className="main-inner">
-          {active === 'overview' && identity.role === 'buyer' && (
-            <section className="hero">
-              <div className="hero-copy">
-                <h1>Your buying desk</h1>
-                <p>
-                  Set your budget, review the exact offer, and choose where to meet.
-                </p>
-                <button
-                  className="button hero-button"
-                  onClick={() => navigate(primary)}
-                >
-                  <span aria-hidden="true">＋</span> New request
-                </button>
-              </div>
-              <img src="/market-handoff.webp" alt="" className="hero-art" width="1200" height="800" />
-            </section>
-          )}
           {error && (
             <p className="error" role="alert">
               {error}

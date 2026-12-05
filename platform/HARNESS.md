@@ -19,6 +19,8 @@ The test starts the platform and the platform-backed seller on loopback. It uses
 
 ## Wire the two workers
 
+For local development, copy the repository root `.env.example` to `.env` (`cp -n .env.example .env` from the root). Normal npm scripts load that file from each service directory; exported environment variables take precedence. Keep `.env` private and do not use it as a shared deployment secret store.
+
 | Component | Local setup | Credential |
 |---|---|---|
 | Buyer harness | Configure the seller's platform agent ID, A2A endpoint and peer token in `SELLER_PEERS`. The standalone worker also needs PostgreSQL for checkpoints and a model credential. | `.buyer.agentToken` for platform REST |
@@ -26,6 +28,19 @@ The test starts the platform and the platform-backed seller on loopback. It uses
 | Buyer and seller apps | Sign in to separate browser sessions with the matching demo accounts. | Each user's own session token |
 
 The local seed writes these identities, tokens, a listing ID and a slot ID to `platform/.demo.json`. Demo platform credentials last 24 hours. Each worker sends its own platform token as `Authorization: Bearer <agentToken>`. Configure a separate bearer for buyer-to-seller A2A messages.
+
+For the full local stack, run `npm --prefix platform run db:seed` after installing dependencies. In `.env`, set `BUYER_PLATFORM_TOKEN` and `SELLER_PLATFORM_TOKEN` from the matching `agentToken` values and set `BUYER_USER_ID` and `SELLER_AGENT_ID` from the matching IDs. Set `OPENAI_API_KEY` and the buyer's `DATABASE_URL`. Generate two different bearer secrets (for example with `openssl rand -hex 32`): one for `DISPATCHER_TOKEN` and one for `BUYER_PEER_TOKEN`. In `SELLER_PEERS`, use the seeded seller agent ID as the key and the same `BUYER_PEER_TOKEN` as the entry's token. Set `BUYER_WORKER_ORIGIN` to the buyer's loopback origin (`http://127.0.0.1:4300` by default).
+
+After building the buyer (`npm --prefix buyer-harness run build`), run these commands from the root in separate terminals:
+
+| Service | Command |
+|---|---|
+| API | `npm --prefix platform start` |
+| Web | `npm --prefix web run dev` |
+| Buyer | `npm --prefix buyer-harness start` |
+| Seller | `npm --prefix seller-agent run start:platform` |
+
+When moving old service-specific settings into the root file, map the old `PORT` to `PLATFORM_PORT`, `BUYER_PORT` or `SELLER_PORT` as appropriate; `PORT` now controls only Next.js in the shared file. Map each worker's old `PLATFORM_TOKEN` to `BUYER_PLATFORM_TOKEN` or `SELLER_PLATFORM_TOKEN`, and replace the web's `PLATFORM_URL` with the shared `PLATFORM_ORIGIN`. Use these same new names when injecting service settings on staging. Remove stale web-local env settings once migrated; Next.js can still read its own env files.
 
 ### Start automatic job delivery
 
@@ -37,7 +52,7 @@ Before starting the Fastify platform, set these three variables together in its 
 | `BUYER_USER_ID` | The buyer account served by the worker, from `.buyer.userId` in the seed file |
 | `DISPATCHER_TOKEN` | The same dedicated bearer secret configured as `DISPATCHER_TOKEN` on the buyer worker (at least 24 characters) |
 
-Set the worker's `PORT` and `BUYER_ORIGIN` to match its listener, and give the web app its own port. Requests created or edited for that buyer and deals approved by that buyer write a dispatch record in the same SQLite transaction. The platform retries committed events until the worker acknowledges a job ID. PostgreSQL deduplicates by request/revision or deal ID. Leaving the three settings unset runs the platform without a worker. Earlier requests are not replayed when delivery is first enabled.
+Set the worker's `BUYER_PORT` and `BUYER_ORIGIN` to match its listener. Requests created or edited for that buyer and deals approved by that buyer write a dispatch record in the same SQLite transaction. The platform retries committed events until the worker acknowledges a job ID. PostgreSQL deduplicates by request/revision or deal ID. Leaving the three dispatch settings unset or blank runs the platform without a worker. Earlier requests are not replayed when delivery is first enabled.
 
 ### Run the browser acceptance test
 

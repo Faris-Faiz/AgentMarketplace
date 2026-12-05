@@ -3,14 +3,15 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=22.9.0"
   },
   "scripts": {
     "check": "tsc --noEmit",
     "build": "tsc",
     "test": "npm run build && node --test",
     "test:integration": "npm run build && node --test ../integration/transaction.test.mjs",
-    "start": "node dist/index.js"
+    "start": "node --env-file-if-exists=../.env dist/index.js",
+    "demo:voice": "node --env-file-if-exists=../.env dist/run-voice-demo.js"
   },
   "dependencies": {
     "fastify": "^5.0.0",

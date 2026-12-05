@@ -57,6 +57,12 @@ function onlyAgent(who: Actor, role?: Actor['role']) {
 function participant(who: Actor) {
   return who.role === 'buyer' ? 'buyer_id' : 'seller_id'
 }
+function logEvent(c: DbClient, negotiationId: string, who: 'buyer_agent' | 'seller_agent' | 'buyer' | 'system',
+  kind: 'opened' | 'message' | 'offer' | 'closed' | 'approval_requested' | 'decision', body: Record<string, unknown>,
+  visibleTo: 'both' | 'buyer' | 'seller' = 'both') {
+  c.query('INSERT INTO negotiation_events (negotiation_id, actor, kind, body, visible_to) VALUES ($1, $2, $3, $4, $5)',
+    [negotiationId, who, kind, JSON.stringify(body), visibleTo])
+}
 function missing(): never {
   return fail(404, 'NOT_FOUND', 'Resource not found')
 }
@@ -200,6 +206,7 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
       if (!listing.rowCount || listing.rows[0].status !== 'published') missing()
       const created = await c.query(`INSERT INTO negotiations (buyer_request_id, listing_id, buyer_id, seller_id)
         VALUES ($1, $2, $3, $4) RETURNING ${negotiationFields}`, [buyerRequestId, listingId, who.userId, listing.rows[0].seller_id])
+      logEvent(c, created.rows[0].id, 'buyer_agent', 'opened', { listingId })
       return created.rows[0]
     })
     return reply.code(201).send(result)
@@ -258,8 +265,12 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
         n.listing_revision, n.title, b.conditions, expiresAt])
       if (!inserted.rowCount) expired()
       await c.query('UPDATE negotiations SET revision = revision + 1 WHERE id = $1', [n.id])
+      const o = inserted.rows[0]
+      logEvent(c, n.id, who.role === 'buyer' ? 'buyer_agent' : 'seller_agent', 'offer', {
+        offerId: o.id, revision: o.revision, offerKind: o.kind, amountMinor: o.amountMinor, currency: o.currency,
+        conditions: o.conditions, expiresAt: o.expiresAt })
       releaseInactive(c, n.listing_id)
-      return inserted.rows[0]
+      return o
     })
     return reply.code(201).send(result)
   })
@@ -275,6 +286,7 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
       if (n.revision !== req.body.expectedRevision || n.status !== 'open') conflict('Negotiation is closed or has changed')
       const closed = await c.query(`UPDATE negotiations SET status = 'closed', close_reason = $2,
         revision = revision + 1 WHERE id = $1 RETURNING ${negotiationFields}`, [n.id, req.body.reason])
+      logEvent(c, n.id, who.role === 'buyer' ? 'buyer_agent' : 'seller_agent', 'closed', { reason: req.body.reason })
       releaseInactive(c, n.listing_id)
       return closed.rows[0]
     })
@@ -300,7 +312,11 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
       const created = await c.query(`INSERT INTO approvals (offer_id, listing_id)
         SELECT id, $2 FROM offers WHERE id = $1 AND expires_at > ${now}
         ON CONFLICT DO NOTHING RETURNING id`, [o.id, n.listing_id])
-      if (created.rowCount) return approvalById(c, created.rows[0].id, who.userId)
+      if (created.rowCount) {
+        logEvent(c, n.id, 'buyer_agent', 'approval_requested', { approvalId: created.rows[0].id, offerId: o.id,
+          amountMinor: o.amount_minor, currency: o.currency })
+        return approvalById(c, created.rows[0].id, who.userId)
+      }
       const { rows: [existing] } = await c.query(`SELECT a.id, a.status, o.expires_at <= ${now} AS expired
         FROM offers o LEFT JOIN approvals a ON a.offer_id = o.id WHERE o.id = $1`, [o.id])
       if (existing.expired) expired()
@@ -346,11 +362,15 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
         await c.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (
           SELECT o.id FROM offers o JOIN negotiations other ON other.id = o.negotiation_id
           WHERE other.buyer_request_id = $1 AND other.id <> $2)`, [n.buyer_request_id, n.id])
+        await c.query(`INSERT INTO negotiation_events (negotiation_id, actor, kind, body)
+          SELECT id, 'system', 'closed', json_object('reason', 'Buyer approved another seller’s offer.')
+          FROM negotiations WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
         await c.query(`UPDATE negotiations SET status = 'closed', revision = revision + 1, close_reason = 'buyer_request_closed'
           WHERE buyer_request_id = $1 AND id <> $2 AND status = 'open'`, [n.buyer_request_id, n.id])
         await c.query("UPDATE listings SET status = 'sold', revision = revision + 1 WHERE id = $1", [n.listing_id])
       }
       await c.query('UPDATE negotiations SET status = $2, revision = revision + 1 WHERE id = $1', [n.id, yes ? 'agreed' : 'closed'])
+      logEvent(c, n.id, 'buyer', 'decision', { approvalId: id, decision: req.body.decision, amountMinor: current.amountMinor })
       return approvalById(c, id, who.userId)
     })
   })
@@ -367,5 +387,72 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
       LEFT JOIN meetup_calendar_outbox e ON e.meetup_id = m.id AND e.user_id = $2 AND e.booking_version = m.booking_version
       WHERE d.id = $1 AND d.${participant(who)} = $2`, [req.params.id, who.userId])
     return result.rows[0] ?? missing()
+  })
+
+  const eventRecord = z.object({
+    id: z.int(), at: timestamp, actor: z.enum(['buyer_agent', 'seller_agent', 'buyer', 'system']),
+    kind: z.enum(['opened', 'message', 'offer', 'closed', 'approval_requested', 'decision']),
+    body: z.record(z.string(), z.unknown()), private: z.boolean(),
+  })
+
+  // Agents narrate what they say to each other (A2A) so the buyer and seller can audit it later.
+  app.post('/v1/negotiations/:id/messages', { schema: {
+    params, body: z.strictObject({
+      topic: z.string().trim().min(1).max(60),
+      text: z.string().trim().min(1).max(2000),
+      peer: z.string().trim().min(1).max(2000).optional(),
+      private: z.boolean().optional(),
+    }),
+    response: { 201: eventRecord },
+  } }, async (req, reply) => {
+    const who = actor(req)
+    onlyAgent(who)
+    const row = await tx(async c => {
+      const n = negotiationContext(c, req.params.id, who)
+      // Reasoning stays on the poster's side; the other party only sees what was actually sent.
+      logEvent(c, n.id, who.role === 'buyer' ? 'buyer_agent' : 'seller_agent', 'message',
+        { topic: req.body.topic, text: req.body.text, ...(req.body.peer ? { reply: req.body.peer } : {}) },
+        req.body.private ? who.role : 'both')
+      return c.query<{ id: number; at: string; actor: string; kind: string; body: string }>(
+        'SELECT id, at, actor, kind, body FROM negotiation_events WHERE id = last_insert_rowid()').rows[0]
+    })
+    return reply.code(201).send({ ...row, private: !!req.body.private, body: JSON.parse(row.body) } as never)
+  })
+
+  app.get('/v1/negotiations/:id/events', { schema: {
+    params, querystring: z.object({ after: z.coerce.number().int().nonnegative().default(0) }),
+    response: { 200: z.object({ items: z.array(eventRecord), negotiation: negotiation }) },
+  } }, async req => {
+    const who = actor(req)
+    const { rows: [n] } = await db.query(`SELECT ${negotiationFields} FROM negotiations
+      WHERE id = $1 AND ${participant(who)} = $2`, [req.params.id, who.userId])
+    if (!n) missing()
+    const { rows } = await db.query<{ id: number; at: string; actor: string; kind: string; body: string; private: number }>(
+      `SELECT id, at, actor, kind, body, visible_to <> 'both' AS private FROM negotiation_events
+       WHERE negotiation_id = $1 AND id > $2 AND visible_to IN ('both', $3) ORDER BY id LIMIT 500`,
+      [req.params.id, req.query.after, who.role])
+    return { negotiation: n, items: rows.map(row => ({ ...row, private: !!row.private, body: JSON.parse(row.body) })) as never }
+  })
+
+  // The buyer's "agent pod": one entry per agent negotiating on this request.
+  app.get('/v1/buyer-requests/:id/negotiations', { schema: { params, response: { 200: z.object({ items: z.array(z.object({
+    id: uuid, listingId: uuid, listingTitle: z.string(), askingMinor: z.int(), sellerName: z.string(),
+    status: z.enum(['open', 'closed', 'agreed']), closeReason: z.string().nullable(),
+    latestOffer: z.object({ kind, actor: z.enum(['buyer', 'seller']), amountMinor: z.int() }).nullable(),
+    approvalStatus: z.string().nullable(), lastEventAt: timestamp.nullable(), eventCount: z.int(),
+  })) }) } } }, async req => {
+    const who = actor(req)
+    if (who.role !== 'buyer') missing()
+    const { rows } = await db.query(`SELECT n.id, n.listing_id AS "listingId", l.title AS "listingTitle",
+      l.asking_minor AS "askingMinor", s.display_name AS "sellerName", n.status, n.close_reason AS "closeReason",
+      (SELECT json_object('kind', o.kind, 'actor', CASE o.kind WHEN 'propose' THEN 'buyer' ELSE 'seller' END,
+        'amountMinor', o.amount_minor) FROM offers o WHERE o.negotiation_id = n.id ORDER BY o.revision DESC LIMIT 1) AS latest,
+      (SELECT a.status FROM approvals a JOIN offers o ON o.id = a.offer_id WHERE o.negotiation_id = n.id
+        ORDER BY o.revision DESC LIMIT 1) AS "approvalStatus",
+      (SELECT max(at) FROM negotiation_events e WHERE e.negotiation_id = n.id AND e.visible_to IN ('both', 'buyer')) AS "lastEventAt",
+      (SELECT count(*) FROM negotiation_events e WHERE e.negotiation_id = n.id AND e.visible_to IN ('both', 'buyer')) AS "eventCount"
+      FROM negotiations n JOIN listings l ON l.id = n.listing_id JOIN accounts s ON s.id = n.seller_id
+      WHERE n.buyer_request_id = $1 AND n.buyer_id = $2 ORDER BY n.rowid`, [req.params.id, who.userId])
+    return { items: rows.map(({ latest, ...row }) => ({ ...row, latestOffer: latest ? JSON.parse(latest) : null })) }
   })
 }

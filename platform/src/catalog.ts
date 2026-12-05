@@ -305,6 +305,9 @@ export function registerCatalog(app: App, dispatchBuyer?: string) {
       [old.id, next.query, next.budgetMinor, next.location, JSON.stringify(next.attributes), next.status])
       await client.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (
         SELECT o.id FROM offers o JOIN negotiations n ON n.id = o.negotiation_id WHERE n.buyer_request_id = $1)`, [old.id])
+      await client.query(`INSERT INTO negotiation_events (negotiation_id, actor, kind, body)
+        SELECT id, 'system', 'closed', json_object('reason', 'The buyer changed or canceled the request.')
+        FROM negotiations WHERE buyer_request_id = $1 AND status = 'open'`, [old.id])
       await client.query(`UPDATE negotiations SET status = 'closed', revision = revision + 1, close_reason = 'buyer_request_changed'
         WHERE buyer_request_id = $1 AND status = 'open'`, [old.id])
       if (row.status === 'active') {

@@ -5,6 +5,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { DealError, firmPrice } from './deals.ts';
 import type { IntentGuard } from './intent.ts';
+import type { PriceStrategy } from './strategy.ts';
 import { authorized, body, send } from './service.ts';
 
 const id = z.uuid();
@@ -25,7 +26,7 @@ const message = z.object({ kind: z.literal('message'), role: z.literal('user'), 
 const rpc = z.object({ jsonrpc: z.literal('2.0'), id: z.union([z.string(), z.int()]), method: z.string(), params: z.unknown() });
 const offer = z.object({ id, negotiationId: id, revision, kind: z.enum(['propose', 'counter', 'firm']),
   listingRevision: revision, amountMinor: z.int().positive(), currency: z.literal('MYR'), expiresAt: instant });
-const listing = z.object({ id, sellerAgentId: id, floorMinor: z.int().positive(), askingMinor: z.int().positive(),
+const listing = z.object({ id, title: z.string().default('Listing'), sellerAgentId: id, floorMinor: z.int().positive(), askingMinor: z.int().positive(),
   revision, status: z.string(), attributes: z.record(z.string(), z.union([z.boolean(), z.number(), z.string()])) });
 const negotiation = z.object({ id, listingId: id, buyerId: id, status: z.string(), revision });
 const deal = z.object({ id, negotiationId: id, buyerId: id, sellerAgentId: id, status: z.literal('approved') });
@@ -34,7 +35,7 @@ const slotPage = z.object({ items: z.array(slot), nextCursor: id.nullable() });
 const options = z.object({ dealId: id, slotIds: z.array(id), expiresAt: instant });
 const digest = (...parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 type Config = { platformOrigin: string; platformToken: string; sellerAgentId: string; buyerId: string;
-  buyerToken: string; url: string; guard: IntentGuard; databasePath?: string };
+  buyerToken: string; url: string; guard: IntentGuard; strategy?: PriceStrategy; databasePath?: string };
 type Plan = { path: string; body: object };
 type Row = { id: string; context: string; data: string; state: string; plan: string | null;
   response: string | null; error: string | null };
@@ -132,8 +133,23 @@ export function platformSellerServer(config: Config) {
       const previous = proposals.at(-2);
       const improved = previous && bid.amountMinor - previous.amountMinor >= 500;
       const concede = improved && bid.amountMinor * 9 >= item.askingMinor * 7;
-      const amountMinor = concede ? firmPrice(item.askingMinor, item.floorMinor, bid.amountMinor) : item.askingMinor;
-      const kind = amountMinor <= bid.amountMinor || concede || proposals.length === 3 ? 'firm' : 'counter';
+      let amountMinor = concede ? firmPrice(item.askingMinor, item.floorMinor, bid.amountMinor) : item.askingMinor;
+      let firm = concede || proposals.length === 3;
+      // The soul and skills choose the price; strategy.ts keeps it within floor, asking and the buyer's bid.
+      const chosen = await config.strategy?.({
+        item: item.title, askingMinor: item.askingMinor, floorMinor: item.floorMinor, round: proposals.length, rounds: 3,
+        buyerBids: proposals.map(candidate => candidate.amountMinor),
+        myOffers: items.filter(candidate => candidate.kind !== 'propose').map(candidate => candidate.amountMinor),
+      }, { amountMinor, firm });
+      if (chosen) {
+        amountMinor = chosen.amountMinor;
+        firm = chosen.firm;
+        // Reasoning stays on the seller's side of the audit trail; best effort.
+        await api('/negotiations/' + n.id + '/messages', z.unknown(), { key: row.id + '-reasoning', body: { topic: 'strategy', private: true,
+          text: 'Pricing at RM' + (amountMinor / 100).toFixed(2) + (chosen.firm ? ' (firm). ' : ' (counter). ') + chosen.rationale +
+            (chosen.skills.length ? ' (Skills: ' + chosen.skills.join(', ') + '.)' : '') } }).catch(() => undefined);
+      }
+      const kind = amountMinor <= bid.amountMinor || firm || proposals.length === 3 ? 'firm' : 'counter';
       return mutate({ path, body: { expectedRevision: bid.revision, expectedListingRevision: item.revision, kind, amountMinor, currency: bid.currency,
         conditions: 'Payment at meetup' } });
     }
