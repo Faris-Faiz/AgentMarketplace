@@ -6,6 +6,7 @@ import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from 'fast
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { authenticate } from './auth.ts'
+import { registerComparison } from './comparison.ts'
 import { registerCatalog } from './catalog.ts'
 import { registerMeetups } from './meetups.ts'
 import { actor, ApiError, beginWrite, db, fail, hash, isBusy, transaction } from './shared.ts'
@@ -150,6 +151,7 @@ export async function buildApp({ logger = false, buyerDispatch }: { logger?: boo
     return { ok: true as const }
   })
   app.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger())
+  registerComparison(app)
   registerCatalog(app, buyerDispatch?.buyerId)
   registerTransactions(app, buyerDispatch?.buyerId)
   if (buyerDispatch) startBuyerDispatch(app, buyerDispatch)

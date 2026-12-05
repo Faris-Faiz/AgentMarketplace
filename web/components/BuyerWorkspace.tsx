@@ -298,6 +298,49 @@ function PageButtons({ cursor, nextCursor, setCursor }: {
   </div>
 }
 
+const comparisonOutcome = {
+  winner: 'Winner',
+  higher_firm_offer: 'Higher firm offer',
+  firm_offer: 'Firm offer received',
+  attribute_unverified: 'Excluded · Required attribute unverified',
+  attribute_mismatch: 'Excluded · Required attribute does not match',
+  declined: 'Seller declined',
+  not_selected: 'Not selected',
+  over_budget: 'Excluded · Firm offer exceeds budget',
+  expired: 'Excluded · Firm offer expired',
+}
+
+type ComparisonItem = {
+  listingId: string
+  sellerName: string
+  outcome: keyof typeof comparisonOutcome
+  requiredAttribute: string | null
+  amountMinor: number | null
+  currency: Price['currency']
+  savingsMinor: number | null
+}
+
+function SellerComparison({ path, version }: { path: string; version: number }) {
+  const comparison = useRead<{ items: ComparisonItem[] }>(path + '/comparison', version, true, true)
+  return <section aria-labelledby="comparison-heading">
+    <h3 id="comparison-heading">Seller comparison</h3>
+    <ReadResult read={comparison} loading="Loading seller comparison…">
+      {({ items }) => items.length ? <ul className={styles.results}>
+        {items.map(item => <li key={item.listingId} aria-labelledby={`seller-${item.listingId}`}>
+          <h4 id={`seller-${item.listingId}`}>{item.sellerName}</h4>
+          <p>{comparisonOutcome[item.outcome]}{item.requiredAttribute && ` (${item.requiredAttribute})`}</p>
+          {item.amountMinor !== null
+            ? <p>Firm quote · {money(item.amountMinor, item.currency)}</p>
+            : <p className="muted">No verified firm quote</p>}
+          {item.savingsMinor !== null && <p className={styles.purchasePrice}>
+            Savings vs budget · {money(item.savingsMinor, item.currency)}
+          </p>}
+        </li>)}
+      </ul> : <p className="muted">No seller comparison recorded for this request revision.</p>}
+    </ReadResult>
+  </section>
+}
+
 function RequestDetail({ id, version, workspace, openApproval }: {
   id: string
   version: number
@@ -345,6 +388,7 @@ function RequestDetail({ id, version, workspace, openApproval }: {
         </dl>
       </>}
     </ReadResult>
+    <SellerComparison path={path} version={version} />
     <h3>Matching listings</h3>
     <ReadResult read={matches} loading="Checking matching listings…">
       {page => <>

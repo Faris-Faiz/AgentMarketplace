@@ -87,7 +87,7 @@ function checkOpen(n: { revision: number, status: string, listing_status: string
   if (n.status !== 'open' || n.listing_status !== 'published') conflict('Item unavailable for negotiation')
 }
 
-const effectiveStatus = `CASE
+export const effectiveStatus = `CASE
   WHEN a.status <> 'pending' THEN a.status
   WHEN offers.expires_at <= ${now} THEN 'expired'
   WHEN offers.listing_revision <> l.revision OR offers.revision <> n.revision
@@ -164,8 +164,8 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
       checkRequest(request.rows[0], req.body.expectedBuyerRequestRevision)
       const listing = await c.query('SELECT seller_id, status FROM listings WHERE id = $1', [listingId])
       if (!listing.rowCount || listing.rows[0].status !== 'published') missing()
-      const created = await c.query(`INSERT INTO negotiations (buyer_request_id, listing_id, buyer_id, seller_id)
-        VALUES ($1, $2, $3, $4) RETURNING ${negotiationFields}`, [buyerRequestId, listingId, who.userId, listing.rows[0].seller_id])
+      const created = await c.query(`INSERT INTO negotiations (buyer_request_id, listing_id, buyer_id, seller_id, buyer_request_revision)
+        VALUES ($1, $2, $3, $4, $5) RETURNING ${negotiationFields}`, [buyerRequestId, listingId, who.userId, listing.rows[0].seller_id, request.rows[0].request_revision])
       return created.rows[0]
     })
     return reply.code(201).send(result)

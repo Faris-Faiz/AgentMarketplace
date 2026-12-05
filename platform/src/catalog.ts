@@ -83,6 +83,14 @@ function requireOwner(rowCount: number | null, code: string, message: string) {
   if (!rowCount) fail(404, code, message)
 }
 
+export async function getBuyerRequest(id: string, identity: ReturnType<typeof actor>, client: DbClient = db) {
+  if (identity.role !== 'buyer') fail(403, 'FORBIDDEN', 'This operation requires buyer authorization.')
+  const { rows: [row], rowCount } = await client.query<Stored<z.infer<typeof buyerRequest>>>(`SELECT ${requestColumns}
+    FROM buyer_requests WHERE id = $1 AND buyer_id = $2`, [id, identity.userId])
+  requireOwner(rowCount, 'BUYER_REQUEST_NOT_FOUND', 'Buyer request not found.')
+  return decodeAttributes(row)
+}
+
 export function registerCatalog(app: App, dispatchBuyer?: string) {
   app.get('/v1/me', {
     schema: { response: { 200: z.object({ userId: uuid, role: agentRecord.shape.role, displayName: shortText }) } },
@@ -229,14 +237,6 @@ export function registerCatalog(app: App, dispatchBuyer?: string) {
       WHERE buyer_id = $1 AND ($2 IS NULL OR id > $2) ORDER BY id LIMIT $3`, [buyerId, cursor, limit + 1])
     return paginate(rows.map(decodeAttributes), limit)
   })
-
-  async function getBuyerRequest(id: string, identity: ReturnType<typeof actor>, client: DbClient = db) {
-    if (identity.role !== 'buyer') fail(403, 'FORBIDDEN', 'This operation requires buyer authorization.')
-    const { rows: [row], rowCount } = await client.query<Stored<z.infer<typeof buyerRequest>>>(`SELECT ${requestColumns}
-      FROM buyer_requests WHERE id = $1 AND buyer_id = $2`, [id, identity.userId])
-    requireOwner(rowCount, 'BUYER_REQUEST_NOT_FOUND', 'Buyer request not found.')
-    return decodeAttributes(row)
-  }
 
   app.get('/v1/buyer-requests/:id', { schema: { params: requestParams, response: { 200: buyerRequest } } },
     async request => getBuyerRequest(request.params.id, actor(request)))

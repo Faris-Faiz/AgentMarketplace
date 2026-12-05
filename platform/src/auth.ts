@@ -31,6 +31,7 @@ export async function authenticate(request: FastifyRequest) {
   if (kind === 'agent') {
     const read = request.method === 'GET' || request.method === 'HEAD'
     let group = route.split('/')[2]
+    if (!read && route.endsWith('/comparison')) group = 'negotiations'
     if (read && route.endsWith('/meetup-slots')) group = 'meetup-slots'
     if (!read && route.endsWith('/meetup-options')) group = 'meetup-options'
     const scope = `${group}:${read ? 'read' : 'write'}`

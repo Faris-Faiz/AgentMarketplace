@@ -9,6 +9,11 @@ import { HttpError, type Peer, type PeerCursor, type Platform, SellerProtocolErr
 type Request = z.infer<typeof c.buyerRequest>;
 type Listing = z.infer<typeof c.listing> & { sellerAgentId: string };
 type Offer = z.infer<typeof c.offer>;
+type Decision = {
+  outcome: "firm_offer" | "attribute_unverified" | "attribute_mismatch" | "declined" | "not_selected" | "over_budget" | "expired";
+  offer?: Offer;
+  requiredAttribute?: string;
+};
 const live = (expiry: string) => Date.parse(expiry) > Date.now();
 const compatible = (item: Listing, request: Request) =>
   item.status === "published" && item.currency === request.currency &&
@@ -140,26 +145,46 @@ export class Workflow {
     });
     if (!request) return { status: "superseded" };
     const shortlist = await steps.run("shortlist/platform-v1", () => this.shortlist(request, steps));
-    const firmOffers = await steps.run("firm-offers/intent-v1", async () => {
-      const offers: { offer: Offer; seller: string }[] = [];
-      for (const item of shortlist) {
-        const offer = await steps.run("negotiated/intent-v1/" + item.id, async () => {
-          if (!active(await this.platform.get(path, c.buyerRequest))) return null;
-          try {
-            return await this.negotiate(request, item, steps);
-          } catch (error) {
-            if (error instanceof SellerProtocolError ||
-                (error instanceof HttpError && [404, 409, 410].includes(error.status))) return null;
-            throw error;
-          }
-        });
-        if (offer) offers.push({ offer, seller: item.sellerAgentId });
+    const decisions = [];
+    for (const item of shortlist) {
+      const decision = await steps.run<Decision>("candidate/" + item.id, async () => {
+        // Older jobs checkpointed only a verified offer or null for each listing.
+        const previous = await steps.read<Offer | null>("negotiated/intent-v1/" + item.id);
+        if (previous !== undefined) return previous ? { outcome: "firm_offer", offer: previous } : { outcome: "not_selected" };
+        if (!active(await this.platform.get(path, c.buyerRequest))) return { outcome: "not_selected" };
+        try {
+          return await this.negotiate(request, item, steps);
+        } catch (error) {
+          if (error instanceof SellerProtocolError ||
+              (error instanceof HttpError && [404, 409, 410].includes(error.status))) return { outcome: "not_selected" };
+          throw error;
+        }
+      });
+      decisions.push({ item, decision });
+    }
+    const items: { listingId: string; outcome: Decision["outcome"]; requiredAttribute?: string; offerId?: string }[] = [];
+    const firmOffers: Offer[] = [];
+    for (const { item, decision } of decisions) {
+      const excluded = await steps.read<boolean>("excluded-seller/" + item.sellerAgentId);
+      const outcome = excluded ? "not_selected" : decision.outcome;
+      items.push({ listingId: item.id, outcome, requiredAttribute: excluded ? undefined : decision.requiredAttribute,
+        offerId: decision.offer?.id });
+      if (outcome === "firm_offer" && decision.offer && decision.offer.currency === request.currency &&
+          decision.offer.amountMinor <= request.budgetMinor) firmOffers.push(decision.offer);
+    }
+    if (items.length) {
+      try {
+        await steps.run("comparison", key => this.platform.post(path + "/comparison", {
+          expectedBuyerRequestRevision: request.revision, items,
+        }, key, z.object({ revision: c.revision })));
+      } catch (error) {
+        if (error instanceof HttpError && error.status === 409 && !active(await this.platform.get(path, c.buyerRequest))) {
+          return { status: "superseded" };
+        }
+        throw error;
       }
-      return offers.sort((left, right) => left.offer.amountMinor - right.offer.amountMinor);
-    });
-    for (const { offer, seller } of firmOffers) {
-      if (await steps.read<boolean>("excluded-seller/" + seller) ||
-          offer.currency !== request.currency || offer.amountMinor > request.budgetMinor) continue;
+    }
+    for (const offer of firmOffers.sort((a, b) => a.amountMinor - b.amountMinor)) {
       const eligible = await steps.run("approval-intent/" + offer.id, async () =>
         !!offer.expiresAt && live(offer.expiresAt) && active(await this.platform.get(path, c.buyerRequest)));
       if (!eligible) continue;
@@ -178,7 +203,7 @@ export class Workflow {
     return { status: "no_matching_firm_offer" };
   }
 
-  private async negotiate(request: Request, item: Listing, steps: Steps): Promise<Offer | null> {
+  private async negotiate(request: Request, item: Listing, steps: Steps): Promise<Decision> {
     const seller = item.sellerAgentId;
     const base = "listing/" + item.id;
     await this.requireIntent(steps, base + "/listing-screen", seller, "screen", request, item);
@@ -203,8 +228,10 @@ export class Workflow {
         }
       }
     }
-    if (Object.entries(request.attributes).some(([field, value]) =>
-      !Object.hasOwn(attributes, field) || attributes[field] !== value)) return null;
+    for (const [field, value] of Object.entries(request.attributes)) {
+      if (!Object.hasOwn(attributes, field)) return { outcome: "attribute_unverified", requiredAttribute: field };
+      if (attributes[field] !== value) return { outcome: "attribute_mismatch", requiredAttribute: field };
+    }
     const product = { title: item.title, description: item.description, location: item.location, attributes };
     await this.requireIntent(steps, base + "/product-intent", seller, "confirm", request, product);
 
@@ -232,7 +259,7 @@ export class Workflow {
       await this.requireIntent(steps, step + "/offer-screen", seller, "screen", request, offerMessage);
       const reply = sellerData(c.offerReply, offerMessage);
       if (reply.negotiationId !== negotiation.id) throw new SellerProtocolError("Offer reply binding mismatch");
-      if (reply.type === "offer.decline") return null;
+      if (reply.type === "offer.decline") return { outcome: "declined" };
       const authoritative = await steps.run(step + "/reply", async () => {
         const seen = new Set<number>();
         let cursor: number | undefined;
@@ -252,17 +279,23 @@ export class Workflow {
         throw new SellerProtocolError("No authoritative offer matched seller reply");
       });
       if (authoritative.kind === "firm") {
-        if (authoritative.amountMinor > request.budgetMinor || !authoritative.expiresAt ||
-            !live(authoritative.expiresAt)) return null;
-        await this.requireIntent(steps, step + "/firm-intent", seller, "confirm", request, {
-          product, offer: authoritative,
-        });
-        return authoritative;
+        if (authoritative.amountMinor > request.budgetMinor) return { outcome: "over_budget", offer: authoritative };
+        if (!authoritative.expiresAt) return { outcome: "not_selected", offer: authoritative };
+        if (!live(authoritative.expiresAt)) return { outcome: "expired", offer: authoritative };
+        try {
+          await this.requireIntent(steps, step + "/firm-intent", seller, "confirm", request, {
+            product, offer: authoritative,
+          });
+        } catch (error) {
+          if (error instanceof SellerProtocolError) return { outcome: "not_selected", offer: authoritative };
+          throw error;
+        }
+        return { outcome: "firm_offer", offer: authoritative };
       }
       revision = authoritative.revision;
       counter = authoritative.amountMinor;
     }
-    return null;
+    return { outcome: "not_selected" };
   }
 
   private async schedule(dealId: string, steps: Steps) {
