@@ -1,4 +1,4 @@
-# Orbit Market web
+# Agentic Marketplace web
 
 Start the SQLite-backed Fastify API with Node 24: `cd platform && npm ci && npm run demo`. In another terminal from the repository root run `cd web && npm ci && npm run dev`, then open http://localhost:3000. Set `PLATFORM_ORIGIN` in the [shared root `.env`](../platform/HARNESS.md#wire-the-two-workers) if the API does not listen at `http://127.0.0.1:3001`.
 
