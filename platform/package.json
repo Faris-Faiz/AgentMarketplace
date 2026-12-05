@@ -12,6 +12,7 @@
     "demo": "npm run db:seed && npm start",
     "db:migrate": "node --env-file-if-exists=../.env db/migrate.ts",
     "db:seed": "node --env-file-if-exists=../.env db/seed.ts",
+    "db:seed-market": "node --env-file-if-exists=../.env db/seed-market.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./db/preload-tests.ts --test",
     "db:import-postgres": "node --env-file-if-exists=../.env db/import-postgres.ts"

@@ -154,6 +154,40 @@ export function registerTransactions(app: App, dispatchBuyer?: string) {
       listings: who.role === 'seller' ? items : [] }
   })
 
+  // One row per conversation the signed-in participant is in. The other side's identity is shown
+  // only as a short alias, and the seller's floor price and buyer's budget are never included.
+  app.get('/v1/negotiations', { schema: {
+    querystring: z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }),
+    response: { 200: z.object({ items: z.array(z.object({
+      id: uuid, listingId: uuid, itemTitle: z.string(), askingMinor: amount, currency, revision,
+      status: negotiation.shape.status, closeReason: z.string().nullable(), counterpartAlias: z.string(),
+      offerCount: z.number().int().nonnegative(), approvalStatus: approval.shape.status.nullable(),
+      dealId: uuid.nullable(),
+      lastOffer: offer.pick({ kind: true, actor: true, amountMinor: true, revision: true, expiresAt: true }).nullable(),
+    })) }) },
+  } }, async req => {
+    const who = actor(req)
+    if (who.kind !== 'user') fail(403, 'FORBIDDEN', 'Signed-in user required')
+    const other = who.role === 'seller' ? 'n.buyer_id' : 'n.seller_id'
+    const { rows } = await db.query(`SELECT n.id, n.listing_id AS "listingId", l.title AS "itemTitle",
+      l.asking_minor AS "askingMinor", 'MYR' AS currency, n.revision, n.status, n.close_reason AS "closeReason",
+      upper(substr(${other}, 1, 4)) AS alias,
+      (SELECT count(*) FROM offers o WHERE o.negotiation_id = n.id) AS "offerCount",
+      (SELECT a.status FROM approvals a JOIN offers o ON o.id = a.offer_id WHERE o.negotiation_id = n.id
+        ORDER BY o.revision DESC LIMIT 1) AS "approvalStatus",
+      (SELECT d.id FROM deals d JOIN approvals a ON a.id = d.approval_id JOIN offers o ON o.id = a.offer_id
+        WHERE o.negotiation_id = n.id) AS "dealId",
+      (SELECT json_object('kind', o.kind, 'actor', CASE o.kind WHEN 'propose' THEN 'buyer' ELSE 'seller' END,
+        'amountMinor', o.amount_minor, 'revision', o.revision, 'expiresAt', o.expires_at)
+        FROM offers o WHERE o.negotiation_id = n.id ORDER BY o.revision DESC LIMIT 1) AS "lastOffer"
+      FROM negotiations n JOIN listings l ON l.id = n.listing_id
+      WHERE n.${participant(who)} = $1 ORDER BY n.rowid DESC LIMIT $2`, [who.userId, req.query.limit])
+    return { items: rows.map(({ alias, lastOffer, ...row }) => ({
+      ...row, counterpartAlias: `${who.role === 'seller' ? 'Buyer' : 'Seller'} ${alias}`,
+      lastOffer: lastOffer ? JSON.parse(lastOffer) : null,
+    })) }
+  })
+
   app.post('/v1/negotiations', {
     schema: {
       body: z.strictObject({ buyerRequestId: uuid, listingId: uuid, expectedBuyerRequestRevision: revision.optional() }),
