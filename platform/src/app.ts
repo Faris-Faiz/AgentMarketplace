@@ -1,3 +1,4 @@
+import { registerVoiceReview, type VoiceReviewConfig } from './voice-review.ts'
 import { startBuyerDispatch, type BuyerDispatch } from './dispatch.ts'
 import Fastify, { LogController } from 'fastify'
 import type { FastifyError, FastifyRequest } from 'fastify'
@@ -19,7 +20,7 @@ const openApiSecurity: Record<string, string[]>[] = [{ sessionCookie: [] }, { se
 
 type StoredResponse = { fingerprint: string; status: number; content_type: string | null; body: string | null }
 
-export async function buildApp({ logger = false, buyerDispatch }: { logger?: boolean; buyerDispatch?: BuyerDispatch } = {}) {
+export async function buildApp({ logger = false, buyerDispatch, voiceReview }: { logger?: boolean; buyerDispatch?: BuyerDispatch; voiceReview?: VoiceReviewConfig } = {}) {
   const app = Fastify({ logger, logController: new LogController({ disableRequestLogging: true }) })
     .withTypeProvider<ZodTypeProvider>()
   app.setValidatorCompiler(validatorCompiler)
@@ -155,6 +156,7 @@ export async function buildApp({ logger = false, buyerDispatch }: { logger?: boo
   registerCatalog(app, buyerDispatch?.buyerId)
   registerTransactions(app, buyerDispatch?.buyerId)
   if (buyerDispatch) startBuyerDispatch(app, buyerDispatch)
+  await registerVoiceReview(app, voiceReview)
   registerMeetups(app)
   return app
 }

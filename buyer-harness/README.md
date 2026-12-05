@@ -68,9 +68,9 @@ The buyer advertises A2A v0.3.0 JSON-RPC at `/.well-known/agent-card.json`. The 
 
 Each configured seller accepts buyer messages for `listing.question`, `offer.propose`, `deal.approved`, and `meetup.options.request`. Reply with an A2A agent message or a task. The harness polls pending tasks with `tasks/get`, reuses the negotiation context, and preserves the outbound message ID on retry. The seller deduplicates by authenticated sender and message ID. Reply to questions with `verifiedAnswers` objects containing `field` and `value`, plus `unknownFields`. Seller counter and firm replies carry the authoritative platform `offerId` and `revision`. Meetup option replies carry platform slot IDs and an expiry. The buyer sends its proposed price to the platform and shares the offer reference with the seller. The buyer's budget stays out of A2A messages.
 
-## Twilio approval
+## Twilio review of the winning offer
 
-The platform queues an eligible approval call after committing the reservation. The platform voice gateway uses Twilio Programmable Voice and bidirectional Media Streams to connect the human buyer to OpenAI Realtime. It verifies the one-time code shown in the signed-in app, reads back the exact offer terms, and submits the decision against the bound call, offer revision, and active hold. Unanswered, ambiguous, or failed calls fall back to the pending decision in the app until expiry. Phone enrollment uses Twilio Verify. Configure Twilio and the Realtime credentials in the platform voice service.
+The signed-in buyer can request one review call from the pending approval. After keypad verification, the call reads the exact held offer. The buyer makes the purchase decision on the same app approval. [Platform voice setup and local signed fixture](../platform/VOICE-REVIEW.md)
 
 ## Standalone phone approval demo
 

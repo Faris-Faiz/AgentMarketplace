@@ -96,7 +96,7 @@ export const effectiveStatus = `CASE
 const approvalFrom = `FROM approvals a JOIN offers ON offers.id = a.offer_id
   JOIN negotiations n ON n.id = offers.negotiation_id JOIN listings l ON l.id = a.listing_id`
 
-function approvalById(c: DbClient, id: string, buyerId: string) {
+export function approvalById(c: DbClient, id: string, buyerId: string) {
   const result = c.query(`SELECT a.id, n.id AS "negotiationId", n.buyer_id AS "buyerId",
     a.listing_id AS "listingId", offers.id AS "offerId", offers.revision AS "offerRevision",
     ${termFields}, ${effectiveStatus} AS status, a.decided_at AS "decidedAt",

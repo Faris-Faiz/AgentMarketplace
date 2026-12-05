@@ -173,6 +173,39 @@ function WriteFeedback({ error, status }: { error?: string; status?: string }) {
   </>
 }
 
+function VoiceReview({ approval, userId }: { approval: Approval; userId: string }) {
+  const [consent, setConsent] = useState(false)
+  const [version, setVersion] = useState(0)
+  const path = `/v1/approvals/${approval.id}/voice-review`
+  const read = useRead<{ enabled: boolean; state?: string; code?: string }>(path, version, true)
+  const refresh = useCallback(() => setVersion(v => v + 1), [])
+  const write = useWrite(userId, refresh)
+  useEffect(() => {
+    if (!read?.data?.code) return
+    const timer = window.setInterval(refresh, 3000)
+    return () => window.clearInterval(timer)
+  }, [read?.data?.code, refresh])
+  if (!read?.data?.enabled) return null
+  const { state, code } = read.data
+  return <section aria-label="Voice review">
+    {state === 'available' ? <>
+      <label><input type="checkbox" checked={consent} onChange={event => setConsent(event.target.checked)} />
+        Call my enrolled phone once to read this offer. I’ll decide in the app.
+      </label>
+      <button type="button" className="button secondary" disabled={!consent || write.busy}
+        onClick={() => void write.post(path, { consent, offerRevision: approval.offerRevision })}>
+        Request review call
+      </button>
+    </> : <>
+      <p role="status">{code ? <>When the call arrives, enter keypad code <strong>{code}</strong>.</> :
+        state === 'reviewed' ? 'Voice review complete. Your decision is still pending.' :
+        'Call ended. Your decision is still pending.'}</p>
+      <a href={`/?section=approvals&approvalId=${approval.id}`}>Return to this approval</a>
+    </>}
+    <WriteFeedback {...write} />
+  </section>
+}
+
 function ApprovalPanel({ id, userId, version, refresh, openDeal, keepSelected }: {
   id: string
   userId: string
@@ -222,6 +255,7 @@ function ApprovalPanel({ id, userId, version, refresh, openDeal, keepSelected }:
             </button>
             {write.busy && <span role="status">Recording your decision…</span>}
           </div>}
+          {canDecide && <VoiceReview key={approval.id} approval={approval} userId={userId} />}
           {dealId && (
             <button type="button" className="button" onClick={() => openDeal(dealId)}>
               View meetup
