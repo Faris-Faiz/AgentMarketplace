@@ -2,6 +2,8 @@
 
 The local first transaction runs from a published listing through a buyer request, negotiation, in-app approval, booked meetup, seller inbox and ICS download.
 
+Building a buyer or seller worker? Start with the [harness integration guide](HARNESS.md) for role permissions, peer handoffs, offer revisions and retry behavior.
+
 ## Start locally
 
 Use Node 24 and Docker Compose. From `platform/` run:
