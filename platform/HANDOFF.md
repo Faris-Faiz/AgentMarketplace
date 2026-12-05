@@ -2,6 +2,10 @@
 
 **Resume at shared staging.** Main includes the redesigned web app, SQLite platform, buyer harness and platform-backed seller. The platform now delivers new buyer requests and approved deals to the configured worker through a durable SQLite outbox. [Configuration and browser test](HARNESS.md#start-automatic-job-delivery)
 
+## How the branches came together
+
+The first combined checkout on `platform/irfan` (`00fcaed`, documented in `db57f7a`) brought together the frontend redesign, seller agent and buyer harness. Main then integrated the platform-backed seller and automatic job delivery at `e039b79`. The platform records dispatch events in SQLite and sends them to the buyer worker's authenticated `POST /internal/jobs` endpoint. The worker stores jobs and checkpoints in PostgreSQL. To reproduce the verified purchase, start with the [browser acceptance test](HARNESS.md#run-the-browser-acceptance-test).
+
 ## What works
 
 Fastify serves role-scoped REST endpoints from a durable SQLite database. Next.js provides separate buyer and seller workspaces. A seller publishes a listing and supplies slots. A buyer creates a request, reviews exact terms, approves a deal, and books a meetup. The seller receives an inbox notification and both participants can download ICS files.
