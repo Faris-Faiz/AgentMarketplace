@@ -7,14 +7,16 @@
     "node": ">=24"
   },
   "scripts": {
-    "start": "node src/server.ts",
-    "dev": "node --watch src/server.ts",
+    "start": "node --env-file-if-exists=../.env src/server.ts",
+    "dev": "node --env-file-if-exists=../.env --watch src/server.ts",
     "demo": "npm run db:seed && npm start",
-    "db:migrate": "node db/migrate.ts",
-    "db:seed": "node db/seed.ts",
+    "db:migrate": "node --env-file-if-exists=../.env db/migrate.ts",
+    "db:seed": "node --env-file-if-exists=../.env db/seed.ts",
+    "db:seed-market": "node --env-file-if-exists=../.env db/seed-market.ts",
+    "db:seed-pc-parts": "node --env-file-if-exists=../.env db/seed-pc-parts.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./db/preload-tests.ts --test",
-    "db:import-postgres": "node db/import-postgres.ts"
+    "db:import-postgres": "node --env-file-if-exists=../.env db/import-postgres.ts"
   },
   "dependencies": {
     "@fastify/swagger": "^9.9.5",

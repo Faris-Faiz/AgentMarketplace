@@ -2,6 +2,8 @@
 
 **Resume at shared staging.** Main includes the redesigned web app, SQLite platform, buyer harness and platform-backed seller. The platform now delivers new buyer requests and approved deals to the configured worker through a durable SQLite outbox. [Configuration and browser test](HARNESS.md#start-automatic-job-delivery)
 
+Main has also integrated the remote buyer chat, seller dashboard, Stripe Checkout and phone approval changes from `3d69d57`. Update the Chrome acceptance test for the current workspace before the next browser rehearsal. The remote test still looks for a seller navigation button named **New listing**, and the current route is **Inventory** → **Add one product**.
+
 ## How the branches came together
 
 The first combined checkout on `platform/irfan` (`00fcaed`, documented in `db57f7a`) brought together the frontend redesign, seller agent and buyer harness. Main then integrated the platform-backed seller and automatic job delivery at `e039b79`. The platform records dispatch events in SQLite and sends them to the buyer worker's authenticated `POST /internal/jobs` endpoint. The worker stores jobs and checkpoints in PostgreSQL. To reproduce the verified purchase, start with the [browser acceptance test](HARNESS.md#run-the-browser-acceptance-test).
@@ -26,7 +28,7 @@ The headless three-seller acceptance passed with live OpenAI inference on a fres
 
 ## Ownership and next decisions
 
-1. **Platform — shared staging.** Run one Fastify API on a persistent local volume and point the web app and both harnesses at it. Set `SQLITE_PATH` to the database file on that volume and `PLATFORM_URL` on the web server. Verify restart persistence and restore a backup to a separate file before relying on the host. The previous local PostgreSQL source was retained at cutover. [Deployment](README.md#deploy-with-sqlite) · [Legacy data import](db/IMPORT.md)
+1. **Platform — shared staging.** Run one Fastify API on a persistent local volume and point the web app and both harnesses at it. Set `SQLITE_PATH` to the database file on that volume and share `PLATFORM_ORIGIN` with the web server and workers. Verify restart persistence and restore a backup to a separate file before relying on the host. The previous local PostgreSQL source was retained at cutover. [Deployment](README.md#deploy-with-sqlite) · [Legacy data import](db/IMPORT.md)
 2. **Joint staging acceptance.** Configure per-worker credentials, the buyer PostgreSQL queue and the seller's durable message database on staging. Repeat the browser purchase with live model responses and check the provider and worker logs. [Harness guide](HARNESS.md)
 3. **Later platform milestones.** Replace seeded sign-in with account provisioning, revocable sessions and scoped agent credentials. Follow with verified voice approval, seller media uploads and calendar-provider sync. Use the spec audit for the remaining gaps.
 
@@ -60,6 +62,8 @@ Check out the branch you intend to exercise. The combined application is on `mai
 |---|---|
 | API and first-time demo seed | `cd platform && npm ci && npm run demo` |
 | Next.js | `cd web && npm ci && npm run dev` |
+
+The API and web can start with defaults. To run the full four-service stack, use the [shared root `.env` setup](HARNESS.md#wire-the-two-workers).
 
 Open `http://127.0.0.1:3000`. Check API health at `http://127.0.0.1:3001/healthz` and schemas at `/openapi.json` on the API. On an already-seeded checkout use `npm start` from `platform/` to restart. Browser login uses the local `buyer.sessionToken` or `seller.sessionToken` in `platform/.demo.json`. Open separate browser profiles for the two roles. Reseed to issue fresh demo credentials after their 24-hour expiry. Keep credentials and database files local. [Web setup](../web/README.md) · [Runnable transaction](README.md#submit-the-first-transaction)
 

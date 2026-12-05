@@ -3,8 +3,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { ApiError, api, apiUrl } from '../lib/api'
-import { kualaLumpurInstant, rmToMinor, sellerTimeZone } from './seller-inputs'
+import { errorMessage, price, readPages, useDesk, useSellerRead } from '../lib/seller-data'
+import type { ReadState } from '../lib/seller-data'
+import { rmToMinor, sellerTimeZone } from './seller-inputs'
 import styles from './SellerWorkspace.module.css'
+import { Assistant } from './seller/Assistant'
+import { ControlRoom } from './seller/ControlRoom'
+import { Dashboard } from './seller/Dashboard'
+import { Inventory } from './seller/Inventory'
+import { Logistics } from './seller/Logistics'
 
 type Listing = {
   id: string
@@ -24,7 +31,6 @@ type Deal = {
 type Workspace = { role: 'buyer' | 'seller'; listings: Listing[]; deals: Deal[] }
 type Agent = { id: string; name: string; role: 'buyer' | 'seller' }
 type TimeWindow = { venue: string; startsAt: string; endsAt: string; timeZone: string }
-type Slot = TimeWindow & { id: string }
 type Meetup = TimeWindow & { status: 'confirmed' | 'canceled'; cancelReason: string | null }
 type Notification = {
   id: string
@@ -35,7 +41,6 @@ type Notification = {
   unread: boolean
 }
 
-type ReadState<T> = { data?: T; error?: string; loading: boolean }
 type Mutation = {
   path: string
   method: 'POST' | 'PATCH'
@@ -44,49 +49,11 @@ type Mutation = {
   complete: () => void
 }
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'The request failed. Please try again.'
-}
-
-async function readPages<T>(path: string, init?: RequestInit): Promise<T[]> {
-  const items: T[] = []
-  let cursor: string | null = null
-  do {
-    const page: { items: T[]; nextCursor: string | null } = await api(
-      `${path}?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`, init,
-    )
-    items.push(...page.items)
-    cursor = page.nextCursor
-  } while (cursor)
-  return items
-}
-
-function useSellerRead<T>(path: string | null, refresh: number, read = api<T>): ReadState<T> {
-  const [state, setState] = useState<ReadState<T> & { path: string | null }>({ path: null, loading: false })
-  useEffect(() => {
-    if (!path) return
-    const controller = new AbortController()
-    const { signal } = controller
-    setState(previous => ({ path, data: previous.path === path ? previous.data : undefined, loading: true }))
-    void read(path, { signal }).then(data => {
-      if (!signal.aborted) setState({ path, data, loading: false })
-    }).catch(error => {
-      if (!signal.aborted) setState(previous => ({ ...previous, path, error: errorMessage(error), loading: false }))
-    })
-    return () => controller.abort()
-  }, [path, refresh, read])
-  return state.path === path ? state : { loading: Boolean(path) }
-}
-
 function ReadFeedback({ state }: { state: ReadState<unknown> }) {
   return <>
     {state.loading && <p className="muted" role="status">Loading…</p>}
     {state.error && <p className="error" role="alert">{state.error}</p>}
   </>
-}
-
-function price(amountMinor: number, currency: string) {
-  return new Intl.NumberFormat('en-MY', { style: 'currency', currency }).format(amountMinor / 100)
 }
 
 function localTime(instant: string, timeZone = sellerTimeZone) {
@@ -116,7 +83,31 @@ function MeetupDetails({ id, refresh }: { id: string; refresh: number }) {
   </>
 }
 
-export function SellerWorkspace({ section, onNavigate }: { section: string; onNavigate: (section: string) => void }) {
+const deskSections = new Set(['overview', 'assistant', 'conversations', 'inventory', 'listings', 'logistics'])
+
+export function SellerWorkspace({ section, name, onNavigate }: { section: string; name: string; onNavigate: (section: string) => void }) {
+  return deskSections.has(section)
+    ? <SellerDesk section={section} name={name} onNavigate={onNavigate} />
+    : <SellerForms section={section} onNavigate={onNavigate} />
+}
+
+function SellerDesk({ section, name, onNavigate }: { section: string; name: string; onNavigate: (section: string) => void }) {
+  const [live, setLive] = useState(true)
+  const desk = useDesk(live && (section === 'conversations' || section === 'overview'), 0)
+  return <>
+    {desk.error && <p className="error" role="alert">{desk.error}</p>}
+    {desk.loading && <p className="muted" role="status">Loading your store…</p>}
+    {!desk.loading && <>
+      {section === 'overview' && <Dashboard desk={desk} name={name} onNavigate={onNavigate} />}
+      {section === 'assistant' && <Assistant desk={desk} onNavigate={onNavigate} />}
+      {section === 'conversations' && <ControlRoom desk={desk} live={live} onLive={setLive} onNavigate={onNavigate} />}
+      {(section === 'inventory' || section === 'listings') && <Inventory desk={desk} onNavigate={onNavigate} />}
+      {section === 'logistics' && <Logistics desk={desk} onNavigate={onNavigate} />}
+    </>}
+  </>
+}
+
+function SellerForms({ section, onNavigate }: { section: string; onNavigate: (section: string) => void }) {
   const [refresh, setRefresh] = useState(0)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -125,13 +116,11 @@ export function SellerWorkspace({ section, onNavigate }: { section: string; onNa
   const [openNotification, setOpenNotification] = useState<string | null>(null)
   const writing = useRef(false)
 
-  const needsWorkspace = ['overview', 'listings', 'meetups'].includes(section)
-  const needsAgent = section === 'new-listing' || section === 'slots'
+  const needsWorkspace = section === 'meetups'
+  const needsAgent = section === 'new-listing'
   const workspace = useSellerRead<Workspace>(needsWorkspace ? '/v1/workspace' : null, refresh)
   const agents = useSellerRead<{ items: Agent[] }>(needsAgent ? '/v1/agents' : null, refresh)
   const agent = agents.data?.items.find(item => item.role === 'seller')
-  const slotPath = agent ? `/v1/agents/${agent.id}/meetup-slots` : null
-  const slots = useSellerRead(section === 'slots' ? slotPath : null, refresh, readPages<Slot>)
   const inbox = useSellerRead(section === 'inbox' ? '/v1/notifications' : null, refresh, readPages<Notification>)
   const reload = () => setRefresh(value => value + 1)
   const disabled = busy || Boolean(retryWrite)
@@ -217,39 +206,16 @@ export function SellerWorkspace({ section, onNavigate }: { section: string; onNa
       },
       complete: () => {
         form.reset()
-        setNotice('Draft saved. Publish it from your listings when it is ready.')
-        onNavigate('listings')
+        setNotice('Draft saved. Publish it from your inventory when it is ready.')
+        onNavigate('inventory')
       },
     })
   }
 
-  function saveSlot(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!slotPath) return
-    const form = event.currentTarget
-    const fields = new FormData(form)
-    const startsAt = kualaLumpurInstant(String(fields.get('startsAt')))
-    const endsAt = kualaLumpurInstant(String(fields.get('endsAt')))
-    setNotice('')
-    if (!startsAt || !endsAt || Date.parse(endsAt) <= Date.parse(startsAt)) {
-      setError('Enter valid Kuala Lumpur times with an end after the start.')
-      return
-    }
-    mutate({
-      path: slotPath, method: 'POST',
-      body: { venue: String(fields.get('venue')).trim(), startsAt, endsAt, timeZone: sellerTimeZone },
-      complete: () => {
-        form.reset()
-        setNotice('Meetup slot saved.')
-      },
-    })
-  }
-
-  const listings = workspace.data?.listings
   const deals = workspace.data?.deals
   const labels: Record<string, string> = {
-    overview: 'Seller overview', listings: 'Your listings', 'new-listing': 'Create listing draft',
-    slots: 'Meetup slots', meetups: 'Your meetups', inbox: 'Notifications',
+    'new-listing': 'Create listing draft',
+    meetups: 'Your meetups', inbox: 'Notifications',
   }
 
   return <section className="panel" aria-labelledby="seller-section-title">
@@ -268,37 +234,6 @@ export function SellerWorkspace({ section, onNavigate }: { section: string; onNa
     {needsAgent && <ReadFeedback state={agents} />}
     {needsAgent && agents.data && !agent && <p className="muted">Your account has no seller agent.</p>}
 
-    {section === 'overview' && listings && deals && <div className="card-grid">
-      <article className="card">
-        <h3>Inventory</h3>
-        <p>{listings.filter(item => item.status === 'published').length} published · {listings.filter(item => item.status === 'draft').length} drafts</p>
-        <button type="button" className="button secondary" onClick={() => onNavigate('listings')}>View listings</button>
-      </article>
-      <article className="card">
-        <h3>Deals</h3>
-        <p>{deals.length} {deals.length === 1 ? 'deal' : 'deals'}</p>
-        <button type="button" className="button secondary" onClick={() => onNavigate('meetups')}>View meetups</button>
-      </article>
-      <article className="card">
-        <h3>Availability</h3>
-        <button type="button" className="button secondary" onClick={() => onNavigate('slots')}>Manage meetup slots</button>
-      </article>
-    </div>}
-
-    {section === 'listings' && listings && (listings.length === 0
-      ? <p className="muted">You have no listings yet.</p>
-      : <div className="card-grid">{listings.map(listing => <article className="card" key={listing.id}>
-        <h3>{listing.title}</h3>
-        <p>{price(listing.askingMinor, listing.currency)}</p>
-        <p className={styles.listingStatus}><span className="status">{listing.status}</span></p>
-        {listing.status === 'draft' && <button type="button" className="button" disabled={disabled}
-          onClick={() => mutate({
-            path: `/v1/listings/${listing.id}/publish`, method: 'POST',
-            body: { expectedRevision: listing.revision },
-            complete: () => setNotice('Listing published.'),
-          })}>Publish listing</button>}
-      </article>)}</div>)}
-
     {section === 'new-listing' && agent && <form className={styles.form} onSubmit={saveDraft}>
       <fieldset className="card" disabled={disabled}>
         <legend>Listing details</legend>
@@ -314,27 +249,6 @@ export function SellerWorkspace({ section, onNavigate }: { section: string; onNa
         <button className="button" type="submit">Save draft</button>
       </fieldset>
     </form>}
-
-    {section === 'slots' && <>
-      {agent && <form className={styles.form} onSubmit={saveSlot}>
-        <fieldset className="card" disabled={disabled}>
-          <legend>Add availability in Kuala Lumpur (UTC+08:00)</legend>
-          <label className="field">Venue<input name="venue" required maxLength={120} /></label>
-          <label className="field">Starts<input name="startsAt" type="datetime-local" required /></label>
-          <label className="field">Ends<input name="endsAt" type="datetime-local" required /></label>
-          <button className="button" type="submit">Save slot</button>
-        </fieldset>
-      </form>}
-      <ReadFeedback state={slots} />
-      {slots.data && (slots.data.length === 0
-        ? <p className="muted">You have no meetup slots yet.</p>
-        : <div className="card-grid">{[...slots.data]
-          .sort((left, right) => left.startsAt.localeCompare(right.startsAt))
-          .map(slot => <article className="card" key={slot.id}>
-            <TimeWindowDetails window={slot} />
-            <p>Slot ID <code className={styles.slotId}>{slot.id}</code></p>
-          </article>)}</div>)}
-    </>}
 
     {section === 'meetups' && deals && (deals.length === 0
       ? <p className="muted">You have no deals with meetups to arrange yet.</p>

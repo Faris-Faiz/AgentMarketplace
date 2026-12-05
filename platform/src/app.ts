@@ -1,3 +1,4 @@
+import { registerComparison } from './comparison.ts'
 import { registerVoiceReview, type VoiceReviewConfig } from './voice-review.ts'
 import { startBuyerDispatch, type BuyerDispatch } from './dispatch.ts'
 import Fastify, { LogController } from 'fastify'
@@ -7,11 +8,13 @@ import { jsonSchemaTransform, serializerCompiler, validatorCompiler } from 'fast
 import type { ZodTypeProvider } from 'fastify-type-provider-zod'
 import { z } from 'zod'
 import { authenticate } from './auth.ts'
-import { registerComparison } from './comparison.ts'
+import { registerChats } from './chats.ts'
 import { registerCatalog } from './catalog.ts'
 import { registerMeetups } from './meetups.ts'
+import { registerPayments } from './payments.ts'
 import { actor, ApiError, beginWrite, db, fail, hash, isBusy, transaction } from './shared.ts'
 import { registerTransactions } from './transactions.ts'
+import { registerVoice } from './voice.ts'
 
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 const idempotencyKey = z.string().regex(/^[!-~]{1,128}$/)
@@ -158,5 +161,8 @@ export async function buildApp({ logger = false, buyerDispatch, voiceReview }: {
   if (buyerDispatch) startBuyerDispatch(app, buyerDispatch)
   await registerVoiceReview(app, voiceReview)
   registerMeetups(app)
+  registerPayments(app)
+  registerVoice(app, buyerDispatch?.buyerId)
+  registerChats(app)
   return app
 }

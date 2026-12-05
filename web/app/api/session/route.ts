@@ -1,10 +1,22 @@
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { NextRequest, NextResponse } from 'next/server'
 import { backendUrl, cookieName, sameOrigin, sessionCookie, tokenPattern } from '../../../lib/server'
 
 export async function POST(request: NextRequest) {
   if (!sameOrigin(request)) return NextResponse.json({ code: 'FORBIDDEN', message: 'Invalid request origin.' }, { status: 403 })
   const body = await request.json().catch(() => null)
-  const token = body?.sessionToken
+  let token = body?.sessionToken
+  if (body?.demoRole !== undefined) {
+    if (process.env.NODE_ENV === 'production' || (body.demoRole !== 'buyer' && body.demoRole !== 'seller'))
+      return NextResponse.json({ code: 'FORBIDDEN', message: 'Demo sign-in is unavailable.' }, { status: 403 })
+    try {
+      const demo = JSON.parse(await readFile(path.join(process.cwd(), '..', 'platform', '.demo.json'), 'utf8'))
+      token = demo?.[body.demoRole]?.sessionToken
+    } catch {
+      return NextResponse.json({ code: 'DEMO_UNAVAILABLE', message: 'Run the platform seed first (platform/.demo.json not found).' }, { status: 404 })
+    }
+  }
   if (typeof token !== 'string' || !tokenPattern.test(token)) return NextResponse.json({ code: 'INVALID_SESSION', message: 'Enter a valid session token.' }, { status: 400 })
   try {
     const response = await fetch(backendUrl('/v1/me'), { headers: { Authorization: `Session ${token}` }, redirect: 'manual', cache: 'no-store' })

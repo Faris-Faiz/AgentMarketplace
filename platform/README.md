@@ -15,6 +15,8 @@ npm ci
 npm run demo
 ```
 
+For local overrides, use the repository root `.env`. See the [shared configuration guide](HARNESS.md#wire-the-two-workers) to include the workers.
+
 The API listens at `http://127.0.0.1:3001`. Use `GET /healthz` to check database connectivity and `GET /openapi.json` for OpenAPI 3.1 generated from the Fastify route schemas.
 
 The demo command opens a local SQLite file, applies the numbered migrations, seeds a published standing lamp and a future seller slot, and starts Fastify. The seed writes the listing ID, slot ID, user IDs, agent IDs and four random credentials to `.demo.json` with permissions `0600`. Credentials expire after 24 hours. Running `npm run db:seed` issues a fresh credential set and preserves existing transaction state. For another transaction after the standing lamp sells, publish another listing and create a fresh slot.
@@ -31,9 +33,13 @@ Run `npm run typecheck` and `npm test` to verify the platform. Tests use isolate
 
 ## Deploy with SQLite
 
-Run one API service on a host with a persistent local volume. The default database is `platform/data/marketplace.sqlite`. Set `SQLITE_PATH` to an absolute path inside the mounted volume, such as `/var/lib/marketplace/marketplace.sqlite`. Mount the directory so the SQLite journal files persist alongside the database. The service account needs write access to the directory. Configure `HOST` and `PORT` for the listener and point the web server's `PLATFORM_URL` at the API.
+Run one API service on a host with a persistent local volume. The default database is `platform/data/marketplace.sqlite`. Set `SQLITE_PATH` to an absolute path inside the mounted volume, such as `/var/lib/marketplace/marketplace.sqlite`. Mount the directory so the SQLite journal files persist alongside the database. The service account needs write access to the directory. Configure `HOST` and `PLATFORM_PORT` for the listener and point the web server's `PLATFORM_ORIGIN` at the API.
 
 Use `npm start` for ordinary starts and restarts. The server applies pending migrations. Use `npm run db:seed` when you need local demo accounts. To preserve an existing PostgreSQL marketplace, follow the [one-time import instructions](db/IMPORT.md) before starting the new service.
+
+## Phone approval
+
+Set the six `TWILIO_*` values and `VOICE_PUBLIC_ORIGIN` (a public HTTPS URL that forwards to this API, such as an ngrok tunnel) and the platform calls the buyer when an approval is requested. The app shows a six-digit code; the buyer enters it on the keypad, hears the exact item, price and conditions, and says yes or presses 1 to approve, or says no or presses 2 to decline. Anything unclear leaves the approval pending for the app. The decision uses the same rules as an app decision and the audit trail records it as made by phone. `VOICE_AUTO_CALL=false` limits calls to the "Call me to approve" button. Twilio posts to `/voice/:id/...` with a signature the platform verifies. The number called is `TWILIO_TO_NUMBER` for every buyer until phone enrollment exists.
 
 ## Integration
 

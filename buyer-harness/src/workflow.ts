@@ -3,6 +3,8 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod";
 import * as c from "./contracts.js";
 import { assessIntent } from "./intent.js";
+import { loadProfile, type Profile } from "./profile.js";
+import { chooseBid } from "./strategy.js";
 import { type Steps, type Store } from "./store.js";
 import { HttpError, type Peer, type PeerCursor, type Platform, SellerProtocolError, send } from "./transport.js";
 
@@ -33,6 +35,7 @@ export class Workflow {
   constructor(
     private platform: Platform, private store: Store, private peers: ReadonlyMap<string, Peer>,
     private ai: OpenAI, private model: string,
+    private profile: Profile = loadProfile(process.env.AGENT_PROFILE_DIR || new URL("../../agents/buyer/", import.meta.url)),
   ) {}
 
   async run(job: c.Job, steps: Steps) {
@@ -74,6 +77,17 @@ export class Workflow {
       }
     });
     if (reply.contextId) await this.store.saveContext(seller, negotiation, reply.contextId);
+    // Record both sides of this A2A exchange on the platform so the buyer can audit it. Best effort:
+    // an audit failure must never block the purchase, and the durable step runs it only once.
+    await steps.run(name + "/audit", async key => {
+      try {
+        await this.platform.post("/negotiations/" + negotiation + "/messages", {
+          topic: String(data.type ?? name).slice(0, 60), text: describeMessage(data, "buyer"),
+          peer: describeMessage(reply.data, "seller"),
+        }, key, z.unknown());
+      } catch { /* the platform's own offer and approval events still record the outcome */ }
+      return true;
+    });
     return reply.data;
   }
 
@@ -255,10 +269,28 @@ export class Workflow {
     let revision = negotiation.revision;
     let counter: number | undefined;
     const tiers = [...new Set([0.8, 0.9, 1].map(fraction => Math.max(1, Math.floor(item.askingMinor * fraction))))];
+    const myBids: number[] = [];
+    const sellerOffers: { kind: "counter" | "firm"; amountMinor: number }[] = [];
     for (const [round, tier] of tiers.entries()) {
-      const amountMinor = Math.min(tier, counter ?? tier);
-      if (amountMinor > request.budgetMinor) break;
       const step = base + "/round/" + round;
+      // The soul and skills choose the bid; the bounds inside chooseBid keep it within budget and monotonic.
+      const decision = await steps.run(step + "/strategy", () => chooseBid(this.ai, this.model, this.profile, {
+        query: request.query, item: item.title, askingMinor: item.askingMinor, budgetMinor: request.budgetMinor,
+        round, rounds: tiers.length, sellerOffers: [...sellerOffers], myBids: [...myBids],
+      }, Math.min(tier, counter ?? tier)));
+      if (!decision || decision.amountMinor > request.budgetMinor) break;
+      const amountMinor = decision.amountMinor;
+      myBids.push(amountMinor);
+      await steps.run(step + "/strategy-audit", async key => {
+        try {
+          await this.platform.post(path + "/messages", {
+            topic: "strategy", private: true,
+            text: `Round ${round + 1}: bidding RM${(amountMinor / 100).toFixed(2)}. ${decision.rationale}` +
+              (decision.skills.length ? ` (Skills: ${decision.skills.join(", ")}.)` : ""),
+          }, key, z.unknown());
+        } catch { /* reasoning is a convenience; the bid itself is recorded by the platform */ }
+        return true;
+      });
       const proposed = await steps.run(step + "/offer", key => this.platform.post(path + "/offers", {
         kind: "propose", expectedRevision: revision, expectedListingRevision: item.revision,
         amountMinor, currency: request.currency,
@@ -311,6 +343,7 @@ export class Workflow {
       }
       revision = authoritative.revision;
       counter = authoritative.amountMinor;
+      sellerOffers.push({ kind: "counter", amountMinor: authoritative.amountMinor });
     }
     return { outcome: "not_selected" };
   }
@@ -367,4 +400,35 @@ export class Workflow {
     if (booking.dealId !== dealId || booking.status !== "confirmed") throw new Error("Invalid confirmed booking");
     return { status: "booked", meetupId: booking.id };
   }
+}
+
+const clip = (text: string, max = 600) => (text.length > max ? text.slice(0, max - 1) + "…" : text);
+
+// A readable one-liner for an A2A payload. The raw fields are summarised, never executed or trusted.
+function describeMessage(data: Record<string, unknown>, from: "buyer" | "seller"): string {
+  if (!Object.keys(data).length) return "(acknowledged)";
+  const type = typeof data.type === "string" ? data.type : "message";
+  if (Array.isArray(data.questions)) return clip("Asked the seller to confirm: " + data.questions.map(String).join(", ") + ".");
+  if (Array.isArray(data.verifiedAnswers)) {
+    const answers = data.verifiedAnswers.map(item => {
+      const row = item as { field?: unknown; value?: unknown };
+      return String(row.field) + " = " + String(row.value);
+    });
+    return clip(answers.length ? "Answered: " + answers.join("; ") + "." : "Could not verify the requested details.");
+  }
+  if (from === "seller") {
+    const said: Record<string, string> = {
+      "offer.counter": "Countered with a different price — see the offer entry.",
+      "offer.firm": "Made a firm offer — see the offer entry.",
+      "offer.accept": "Accepted the offer.",
+      "offer.decline": "Declined the offer.",
+    };
+    if (said[type]) return said[type];
+  }
+  if (type === "offer.propose") return "Sent my offer to the seller for review.";
+  if (type === "deal.approved") return "Told the seller the buyer approved this deal.";
+  if (type === "meetup.options.request") return "Asked the seller for meetup times.";
+  const rest = Object.entries(data).filter(([key]) => !/id$/i.test(key) && key !== "type")
+    .map(([key, value]) => key + ": " + (typeof value === "object" ? JSON.stringify(value) : String(value)));
+  return clip((from === "seller" ? "Replied (" : "Sent (") + type + ")" + (rest.length ? " — " + rest.join("; ") : ""));
 }

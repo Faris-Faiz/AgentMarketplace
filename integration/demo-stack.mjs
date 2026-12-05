@@ -108,7 +108,7 @@ export async function startDemo({ threeSellers = false, live = false } = {}) {
     await Promise.all(ports.map(close))
 
     const apiOrigin = origin(apiPort), webOrigin = origin(webPort), buyerOrigin = origin(buyerPort)
-    const apiEnv = { PORT: String(apiPort), HOST: '127.0.0.1', SQLITE_PATH: filename,
+    const apiEnv = { PLATFORM_PORT: String(apiPort), PORT: String(apiPort), HOST: '127.0.0.1', SQLITE_PATH: filename,
       BUYER_WORKER_ORIGIN: buyerOrigin, BUYER_USER_ID: demo.buyer.userId, DISPATCHER_TOKEN: dispatchToken }
     const apiScript = threeSellers ? 'fixtures/voice-review.ts' : 'src/server.ts'
     const startApi = () => start('platform', [apiScript], apiEnv, apiOrigin + '/healthz')
@@ -119,20 +119,20 @@ export async function startDemo({ threeSellers = false, live = false } = {}) {
       const endpoint = origin(port)
       const token = randomUUID()
       await start('seller-agent', ['start-platform.ts'], {
-        ...modelEnv, PORT: String(port), PLATFORM_ORIGIN: apiOrigin, PLATFORM_TOKEN: seller.agentToken,
+        ...modelEnv, SELLER_PORT: String(port), PLATFORM_ORIGIN: apiOrigin, SELLER_PLATFORM_TOKEN: seller.agentToken,
         SELLER_AGENT_ID: seller.agentId, BUYER_USER_ID: demo.buyer.userId, BUYER_PEER_TOKEN: token,
         SELLER_DB_PATH: join(dir, seller.agentId + '.sqlite'),
       }, endpoint + agentCard)
       return [seller.agentId, { endpoint: endpoint + '/a2a', token }]
     }))
-    const buyerEnv = { ...modelEnv, PORT: String(buyerPort), PLATFORM_ORIGIN: apiOrigin,
-      PLATFORM_TOKEN: demo.buyer.agentToken, DISPATCHER_TOKEN: dispatchToken, BUYER_ORIGIN: buyerOrigin,
+    const buyerEnv = { ...modelEnv, BUYER_PORT: String(buyerPort), PLATFORM_ORIGIN: apiOrigin,
+      BUYER_PLATFORM_TOKEN: demo.buyer.agentToken, DISPATCHER_TOKEN: dispatchToken, BUYER_ORIGIN: buyerOrigin,
       SELLER_PEERS: JSON.stringify(Object.fromEntries(sellerPeers)),
       DATABASE_URL: 'postgresql://postgres:' + password + '@127.0.0.1:' + pgPort + '/postgres' }
     const startBuyer = () => start('buyer-harness', ['dist/index.js'], buyerEnv, buyerOrigin + agentCard)
     const buyer = await startBuyer()
     await start('web', ['node_modules/next/dist/bin/next', 'start', '-H', '127.0.0.1', '-p', String(webPort)],
-      { PLATFORM_URL: apiOrigin }, webOrigin)
+      { PLATFORM_ORIGIN: apiOrigin }, webOrigin)
     return { dir, filename, demo, sellers, api, buyer, apiOrigin, webOrigin, startApi, startBuyer, cleanup }
   } catch (error) {
     await cleanup()

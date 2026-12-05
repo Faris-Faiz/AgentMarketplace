@@ -16,7 +16,7 @@ process.once('SIGINT', shutdown)
 process.once('SIGTERM', shutdown)
 
 try {
-  await app.listen({ port: Number(process.env.PORT ?? 3001), host: process.env.HOST ?? '127.0.0.1' })
+  await app.listen({ port: Number(process.env.PLATFORM_PORT ?? 3001), host: process.env.HOST ?? '127.0.0.1' })
 } catch (error) {
   await shutdown()
   throw error

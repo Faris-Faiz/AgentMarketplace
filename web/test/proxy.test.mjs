@@ -14,7 +14,7 @@ before(async () => {
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ userId: 'test', role: 'buyer', displayName: 'Test' }))
   }).listen(3198, '127.0.0.1')
-  web = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'dev', '-p', '3199', '-H', '127.0.0.1'], { env: { ...process.env, PLATFORM_URL: 'http://127.0.0.1:3198' }, stdio: 'ignore' })
+  web = spawn(process.execPath, ['next-cli.mjs', 'dev', '-p', '3199', '-H', '127.0.0.1'], { env: { ...process.env, PLATFORM_ORIGIN: 'http://127.0.0.1:3198' }, stdio: 'ignore' })
   for (let i = 0; i < 100; i++) {
     try { await fetch(base); return } catch { await new Promise(resolve => setTimeout(resolve, 200)) }
   }

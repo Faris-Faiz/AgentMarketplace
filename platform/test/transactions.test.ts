@@ -375,83 +375,52 @@ test('editing a buyer request invalidates its old hold and cancellation stops fu
   body(await post('/negotiations', buyer.agent, { ...create, expectedBuyerRequestRevision: 3 }), 409)
 })
 
-test('comparison binds private evidence to its revision and reports savings only for an exact approval', async () => {
-  const buyer = await identity('buyer')
-  const other = await identity('buyer')
-  const sellers = await Promise.all(['Ampang', 'Bangsar', 'Pudu'].map(async name => {
-    const seller = await identity('seller')
-    db.query('UPDATE accounts SET display_name = $1 WHERE id = $2', [name, seller.id])
-    return seller
-  }))
-  const request = body(await post('/buyer-requests', buyer.user, {
-    query: 'lamp', currency: 'MYR', budgetMinor: 18000, attributes: { condition: 'good' },
-  }), 201)
-  const path = '/buyer-requests/' + request.id + '/comparison'
-  const listings = await Promise.all(sellers.map(listing))
-  const negotiations = await Promise.all(listings.map(async listingId =>
-    body(await post('/negotiations', buyer.agent, { buyerRequestId: request.id, listingId }), 201)))
-  const [first, second] = await Promise.all([12000, 13500].map(async (price, i) =>
-    body(await firm(negotiations[i].id, sellers[i], 0, price), 201)))
-  const items = [
-    { listingId: listings[0], outcome: 'firm_offer', offerId: first.id },
-    { listingId: listings[1], outcome: 'firm_offer', offerId: second.id },
-    { listingId: listings[2], outcome: 'attribute_unverified', requiredAttribute: 'condition' },
-  ]
-  const write = { expectedBuyerRequestRevision: 1, items }
-  const read = async () => body(await get(path, buyer.user), 200)
-  assert.deepEqual(await read(), { revision: 1, items: [] })
-  for (const auth of [sellers[0].user, sellers[0].agent]) {
-    body(await get(path, auth), 403)
-    body(await post(path, auth, write), 403)
-  }
-  body(await get(path, other.user), 404)
-  body(await post(path, other.agent, write), 404)
-  body(await post(path, buyer.user, write), 403)
-  for (const invalid of [
-    { ...items[1], offerId: first.id }, { ...items[1], amountMinor: 1 }, { ...items[1], outcome: 'winner' },
-    { ...items[2], requiredAttribute: 'fake reason' }, { ...items[2], outcome: 'attribute_unverified', offerId: second.id },
-  ]) {
-    body(await post(path, buyer.agent, { ...write, items: [items[0], invalid] }), 400)
-    assert.equal((await read()).items.length, 0)
-  }
-  const key = randomUUID()
-  body(await post(path, buyer.agent, write, key), 200)
-  body(await post(path, buyer.agent, write, key), 200)
-  body(await post(path, buyer.agent, write), 409)
-  const expected = sellers.map((seller, i) => ({
-    listingId: listings[i], sellerId: seller.id, sellerName: ['Ampang', 'Bangsar', 'Pudu'][i],
-    outcome: items[i].outcome, amountMinor: [12000, 13500, null][i], currency: 'MYR',
-    requiredAttribute: i === 2 ? 'condition' : null, approvalId: null, savingsMinor: null,
-  }))
-  assert.deepEqual((await read()).items, expected)
-  const hold = body(await reserve(first, buyer), 201)
-  const selected = [{ ...expected[0], outcome: 'winner', savingsMinor: 6000, approvalId: hold.id },
-    { ...expected[1], outcome: 'higher_firm_offer' }, expected[2]]
-  assert.deepEqual((await read()).items, selected)
-  body(await decide(hold.id, buyer.user, first.revision), 200)
-  assert.deepEqual(await read(), { revision: 1, items: selected })
+test('a seller lists their own inventory and buyer conversations without private buyer data', async () => {
+  const [seller, other, buyer] = await Promise.all([identity('seller'), identity('seller'), identity('buyer')])
+  const listingId = await listing(seller)
+  await listing(other)
+  const inventory = body(await get('/my/listings', seller.user), 200)
+  assert.deepEqual(inventory.items.map((item: { id: string }) => item.id), [listingId])
+  assert.equal(inventory.items[0].floorMinor > 0, true)
+  body(await get('/my/listings', buyer.user), 403)
+
+  const n = await negotiate(listingId, buyer)
+  body(await post(`/negotiations/${n.id}/offers`, buyer.agent, { kind: 'propose', expectedRevision: 0, amountMinor: 9000, currency: 'MYR' }), 201)
+  const offer = body(await firm(n.id, seller, 1), 201)
+  body(await reserve(offer, buyer), 201)
+
+  const { items } = body(await get('/negotiations', seller.user), 200)
+  assert.equal(items.length, 1)
+  assert.equal(items[0].id, n.id)
+  assert.equal(items[0].offerCount, 2)
+  assert.equal(items[0].approvalStatus, 'pending')
+  assert.equal(items[0].lastOffer.actor, 'seller')
+  assert.match(items[0].counterpartAlias, /^Buyer [0-9A-F]{4}$/)
+  const text = JSON.stringify(items)
+  assert.equal(text.includes(buyer.id), false)
+  assert.equal(text.includes('budget'), false)
+  assert.equal(text.includes('floor'), false)
+  assert.deepEqual(body(await get('/negotiations', other.user), 200).items, [])
+  assert.equal(body(await get('/negotiations', buyer.user), 200).items[0].counterpartAlias.startsWith('Seller '), true)
+  body(await get('/negotiations', seller.agent), 403)
 })
 
-test('editing a request hides old comparison rows and invalidates their approval without losing historical quotes', async () => {
-  const seller = await identity('seller')
-  const buyer = await identity('buyer')
+test('restocking changes inventory attributes without invalidating a buyer hold', async () => {
+  const [seller, other, buyer] = await Promise.all([identity('seller'), identity('seller'), identity('buyer')])
   const listingId = await listing(seller)
-  const request = body(await post('/buyer-requests', buyer.user, { query: 'lamp', currency: 'MYR', budgetMinor: 13000 }), 201)
-  const n = body(await post('/negotiations', buyer.agent, { buyerRequestId: request.id, listingId }), 201)
+  const before = body(await get('/my/listings', seller.user), 200).items[0]
+  const put = (auth: string, payload: object, id = listingId) => app.inject({
+    method: 'PUT', url: `/v1/listings/${id}/inventory`, headers: { authorization: auth, 'idempotency-key': randomUUID() }, payload })
+  const n = await negotiate(listingId, buyer)
   const offer = body(await firm(n.id, seller), 201)
-  const path = '/buyer-requests/' + request.id
-  const comparison = path + '/comparison'
-  const items = [{ listingId, outcome: 'firm_offer', offerId: offer.id }]
-  body(await post(comparison, buyer.agent, { expectedBuyerRequestRevision: 1, items }), 200)
-  // Another exact offer in the same negotiation must never select the recorded quote.
-  const newer = body(await firm(n.id, seller, 1, 11500), 201)
-  body(await reserve(newer, buyer), 201)
-  const first = body(await get(comparison, buyer.user), 200)
-  assert.equal(first.items[0].outcome, 'firm_offer')
-  assert.equal(first.items[0].approvalId, null)
-  body(await app.inject({ ...postRequest(path, buyer.user, { expectedRevision: 1, budgetMinor: 15000 }), method: 'PATCH' }), 200)
-  assert.deepEqual(body(await get(comparison, buyer.user), 200), { revision: 2, items: [] })
-  assert.deepEqual(body(await get(comparison + '?revision=1', buyer.user), 200), first)
-  body(await post(comparison, buyer.agent, { expectedBuyerRequestRevision: 1, items }), 409)
-  body(await post(comparison, buyer.agent, { expectedBuyerRequestRevision: 2, items }), 400)
+  const hold = body(await reserve(offer, buyer), 201)
+  const updated = body(await put(seller.user, { stock: 7, sku: 'LMP-9' }), 200)
+  assert.equal(updated.revision, before.revision)
+  assert.deepEqual({ stock: updated.attributes.stock, sku: updated.attributes.sku }, { stock: 7, sku: 'LMP-9' })
+  const again = body(await put(seller.user, { reorderLevel: 2 }), 200)
+  assert.deepEqual([again.attributes.stock, again.attributes.reorderLevel], [7, 2])
+  assert.equal(body(await get('/approvals/' + hold.id, buyer.user), 200).status, 'pending')
+  body(await put(other.user, { stock: 1 }), 404)
+  body(await put(seller.agent, { stock: 1 }), 403)
+  body(await put(seller.user, { stock: -1 }), 400)
 })

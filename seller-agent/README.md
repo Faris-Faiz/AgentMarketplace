@@ -12,7 +12,7 @@ npm test
 npm run demo
 ```
 
-Set `OPENCODE_GO_API_KEY` in the process environment through your secret manager or a local prompt. For live smoke testing use `npm run test:model`. For the complete HTTP test with live listing generation set `SELLER_TEST_LIVE=1` before `npm test`. The service goes through the documented OpenCode Go endpoint and sends a per-draft routing session header.
+Set `OPENCODE_GO_API_KEY` in the process environment or the repository root `.env`. For live smoke testing use `npm run test:model`. For the complete HTTP test with live listing generation export both `OPENCODE_GO_API_KEY` and `SELLER_TEST_LIVE=1` before `npm test`; tests do not load `.env`. The service goes through the documented OpenCode Go endpoint and sends a per-draft routing session header.
 
 Set distinct `DEMO_SELLER_TOKEN` and `DEMO_BUYER_TOKEN` values of at least 24 characters and run `npm start`. The server binds to `127.0.0.1:4310` by default.
 
@@ -58,17 +58,17 @@ Media upload and frame extraction, a persistent marketplace, real buyer approval
 
 ## Run a platform-backed seller
 
-Run `npm ci` then `npm run start:platform` with the environment below. Set up one instance per delegated buyer and seller pair.
+Run `npm ci` then `npm run start:platform` with the environment below. For local development use the [shared root `.env`](../platform/HARNESS.md#wire-the-two-workers). Set up one instance per delegated buyer and seller pair.
 
 | Variable | Local value or purpose |
 | --- | --- |
 | `PLATFORM_ORIGIN` | Platform origin, typically `http://127.0.0.1:3001` |
-| `PLATFORM_TOKEN` | Seller's platform agent credential, `.seller.agentToken` from the demo seed |
+| `SELLER_PLATFORM_TOKEN` | Seller's platform agent credential, `.seller.agentToken` from the demo seed |
 | `SELLER_AGENT_ID` | `.seller.agentId` |
 | `BUYER_USER_ID` | `.buyer.userId` associated with the caller's peer token |
 | `BUYER_PEER_TOKEN` | Dedicated bearer token of at least 24 characters, shared with the buyer harness's seller peer configuration |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI Responses credentials and optional intent model, default `gpt-4o-mini` |
-| `SELLER_ORIGIN`, `PORT` | Advertised service origin and loopback port. Default origin is `http://127.0.0.1:4310` |
+| `SELLER_ORIGIN`, `SELLER_PORT` | Advertised service origin and loopback port. Default origin is `http://127.0.0.1:4310` |
 | `SELLER_DB_PATH` | Durable SQLite file for message replies and pending write requests. Defaults to `seller-messages.sqlite` |
 
 Point the buyer's `SELLER_PEERS` entry for the seeded seller agent to the seller's `/a2a` endpoint. Each message is bound to the authenticated buyer. The seller reads the platform negotiation, public attributes and seller-private price bounds, then records each counter or firm offer under its own credential. Platform offer IDs and revisions are returned over A2A. After human approval, the seller verifies the deal and proposes its available slots within the requested time window. The buyer selects or books through the platform.
