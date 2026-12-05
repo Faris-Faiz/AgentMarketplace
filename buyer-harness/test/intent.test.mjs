@@ -28,9 +28,19 @@ async function run(t, { judge = () => ({ result: "safe" }), offer = firm, extra 
         const input = JSON.parse(options.input);
         assert.equal(options.store, false);
         assert.equal(options.tools, undefined);
-        assert.equal(options.text.format.name, "buyer_intent_verdict");
-        assert.equal(input.buyerIntent.budgetMinor, undefined);
-        return { output_parsed: judge(input.untrustedSellerEvidence) };
+        const evidence = input.untrustedSellerEvidence;
+        const format = options.text.format;
+        if (evidence.id || evidence.type) {
+          // Public listing and peer message screens assess threats before facts are confirmed.
+          assert.equal(format.name, "buyer_threat_screen");
+          assert.deepEqual(Object.keys(input), ["untrustedSellerEvidence"]);
+          assert.deepEqual(format.schema.properties.result.enum, ["safe", "prompt_injection", "uncertain"]);
+        } else {
+          assert.equal(format.name, "buyer_intent_verdict");
+          assert.deepEqual(input.buyerIntent, { query: buyerRequest.query, requiredAttributes: buyerRequest.attributes });
+          assert.ok(format.schema.properties.result.enum.includes("mismatch"));
+        }
+        return { output_parsed: judge(evidence) };
       },
     },
   };
@@ -200,3 +210,23 @@ for (const [scenario, verdict, reply] of [
     assert.deepEqual(approvals, []);
   });
 }
+
+for (const verdict of ["uncertain", "mismatch", null]) {
+  test("listing threat screen fails closed on " + verdict, async t => {
+    const { comparisons, proposals, approvals } = await run(t, {
+      judge: () => verdict === null ? null : { result: verdict },
+    });
+    assert.deepEqual(comparisons, []);
+    assert.deepEqual(proposals, []);
+    assert.deepEqual(approvals, []);
+  });
+}
+
+test("a product mismatch at confirmation still prevents bargaining", async t => {
+  const { comparisons, proposals, approvals } = await run(t, {
+    judge: evidence => ({ result: evidence.id ? "safe" : "mismatch" }),
+  });
+  assert.deepEqual(comparisons[0].items, [{ listingId: item.id, outcome: "not_selected" }]);
+  assert.deepEqual(proposals, []);
+  assert.deepEqual(approvals, []);
+});

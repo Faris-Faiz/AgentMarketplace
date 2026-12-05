@@ -46,7 +46,8 @@ function fixtureModel() {
     let name
     try { name = JSON.parse(Buffer.concat(chunks).toString()).text?.format?.name }
     catch { res.writeHead(400).end(); return }
-    const verdict = name === 'buyer_intent_verdict' ? { result: 'safe' } : name === 'seller_intent' ? { verdict: 'allow' } : null
+    const verdict = ['buyer_threat_screen', 'buyer_intent_verdict'].includes(name)
+      ? { result: 'safe' } : name === 'seller_intent' ? { verdict: 'allow' } : null
     if (!verdict) { res.writeHead(400).end(); return }
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ id: 'resp_fixture', object: 'response', status: 'completed', output: [{

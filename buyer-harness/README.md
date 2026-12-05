@@ -60,7 +60,7 @@ On Node 24, install the lockfile dependencies with `npm ci` in `platform/`, `sel
 
 The harness uses the Responses API with a structured verdict to screen listing content and seller messages, confirm the requested product before proposing a price, and verify the exact platform offer before requesting approval. A prompt-injection verdict excludes that seller from the current buyer request, including firm offers collected earlier in the search. A mismatch, refusal, or uncertain verdict prevents that candidate from advancing. API errors use the worker retry policy.
 
-The model receives shopping criteria and seller evidence. It has no transaction tools. The TypeScript workflow independently checks required attributes, price, currency, offer revision and expiry, and requests human approval for the exact firm offer. Include seller-facing listing `description` and any firm-offer `conditions` in the corresponding platform projections so the classifier can review them.
+The threat screen receives only the listing or seller message. Product and firm-offer confirmation also receive the buyer’s query and required attributes. It has no transaction tools. The TypeScript workflow independently checks required attributes, price, currency, offer revision and expiry, and requests human approval for the exact firm offer. Include seller-facing listing `description` and any firm-offer `conditions` in the corresponding platform projections so the classifier can review them.
 
 ## Seller A2A integration
 
