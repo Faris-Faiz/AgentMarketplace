@@ -150,6 +150,11 @@ async function processJobs() {
       } catch (error) {
         const pending = error instanceof PendingTask;
         const retry = work.attempts < (pending ? 120 : 12);
+        // A seller that has not replied yet is normal; anything else is worth a line in the log.
+        if (!pending) {
+          const reason = error instanceof Error ? error.message.slice(0, 200) : "unknown error";
+          process.stderr.write(`Buyer job ${work.id.slice(0, 8)} attempt ${work.attempts} ${retry ? "will retry" : "failed"}: ${reason}\n`);
+        }
         await store.settle(
           work.id, work.token, retry ? "working" : "failed",
           retry ? null : { code: pending ? "seller_task_timeout" : "workflow_failed" },

@@ -54,6 +54,16 @@ Before starting the Fastify platform, set these three variables together in its 
 
 Set the worker's `BUYER_PORT` and `BUYER_ORIGIN` to match its listener. Requests created or edited for that buyer and deals approved by that buyer write a dispatch record in the same SQLite transaction. The platform retries committed events until the worker acknowledges a job ID. PostgreSQL deduplicates by request/revision or deal ID. Leaving the three dispatch settings unset or blank runs the platform without a worker. Earlier requests are not replayed when delivery is first enabled.
 
+### If the buyer agent never talks to a seller
+
+Read the buyer worker's output first. It logs `Skipped listings from N seller(s) missing from SELLER_PEERS` and a `Buyer job ... will retry` line with the reason. The usual causes:
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Job ends as `no_matching_firm_offer` and no negotiation appears | The matching listings belong to sellers that are not in `SELLER_PEERS` | Start those sellers (`npm run start:fleet` in `seller-agent/` for the extra demo sellers) and add them to `SELLER_PEERS`, then restart the buyer |
+| Jobs retry with no checkpoints saved | Another checkout's buyer worker shares this `DATABASE_URL` and claims the jobs | Give each checkout its own database or schema (see `.env.example`) |
+| Buyer picks a scam seller as "cheapest" | The demo marketplace deliberately includes malicious sellers | The buyer screens them out. Ask for a budget instead of "cheapest" |
+
 ### Run the browser acceptance test
 
 From the repository root, install Node 24, Google Chrome and a Docker runtime. After the three service installs above, run:

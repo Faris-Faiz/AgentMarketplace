@@ -106,10 +106,15 @@ export class Workflow {
   private async shortlist(request: Request, steps: Steps): Promise<Listing[]> {
     const { items } = await this.platform.get("/buyer-requests/" + request.id + "/matches", c.matches);
     const ids = [...new Set(items.map(item => item.id))].slice(0, 16);
+    const unreachable = new Set<string>();
     const listings = (await Promise.all(ids.map(async id => {
       try {
         const item = await this.platform.get("/listings/" + id, c.listing);
-        if (item.id !== id || !item.sellerAgentId || !this.peers.has(item.sellerAgentId)) return null;
+        if (item.id !== id || !item.sellerAgentId) return null;
+        if (!this.peers.has(item.sellerAgentId)) {
+          unreachable.add(item.sellerAgentId);
+          return null;
+        }
         const candidate = { ...item, sellerAgentId: item.sellerAgentId };
         return compatible(candidate, request) ? candidate : null;
       } catch (error) {
@@ -117,6 +122,9 @@ export class Workflow {
         throw error;
       }
     }))).filter(item => item !== null);
+    if (unreachable.size) {
+      process.stderr.write(`Skipped listings from ${unreachable.size} seller(s) missing from SELLER_PEERS: ${[...unreachable].join(", ")}\n`);
+    }
     const screened: Listing[] = [];
     const market = listings.map(({ id, title, askingMinor }) => ({ id, title, askingMinor }));
     for (const item of listings) {
