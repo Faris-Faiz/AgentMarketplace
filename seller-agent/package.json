@@ -6,10 +6,11 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test deals.test.ts service.test.ts intent.test.ts platform.test.ts strategy.test.ts",
+    "test": "node --experimental-strip-types --test deals.test.ts service.test.ts intent.test.ts platform.test.ts strategy.test.ts persona.test.ts",
     "demo": "node --env-file-if-exists=../.env --experimental-strip-types demo.ts",
     "start": "node --env-file-if-exists=../.env --experimental-strip-types start.ts",
     "test:model": "node --env-file-if-exists=../.env --experimental-strip-types live.ts",
+    "start:fleet": "node --env-file-if-exists=../.env --experimental-strip-types start-fleet.ts",
     "start:platform": "node --env-file-if-exists=../.env --experimental-strip-types start-platform.ts"
   },
   "dependencies": {

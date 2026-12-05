@@ -1,6 +1,7 @@
 import { queueBuyerJob } from './dispatch.ts'
 import { z } from 'zod'
 import { listing } from './catalog.ts'
+import { autoDelivery } from './delivery.ts'
 import { actor, db, fail, tx } from './shared.ts'
 import type { Actor, App, DbClient } from './shared.ts'
 
@@ -141,6 +142,7 @@ export async function decideApproval(c: DbClient, dispatchBuyer: string | undefi
   if (yes) {
     const { rows: [deal] } = c.query<{ id: string }>(`INSERT INTO deals (buyer_id, seller_id, listing_id, offer_id, approval_id)
       VALUES ($1, $2, $3, $4, $5) RETURNING id`, [n.buyer_id, n.seller_id, n.listing_id, current.offerId, id])
+    autoDelivery(c, deal.id, buyerId)
     queueBuyerJob(c, dispatchBuyer, buyerId, { type: 'deal.approved', dealId: deal.id })
     await c.query("UPDATE buyer_requests SET status = 'closed', revision = revision + 1 WHERE id = $1", [n.buyer_request_id])
     await c.query(`UPDATE approvals SET status = 'stale' WHERE status = 'pending' AND offer_id IN (

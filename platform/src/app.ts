@@ -9,6 +9,7 @@ import { authenticate } from './auth.ts'
 import { registerChats } from './chats.ts'
 import { registerCatalog } from './catalog.ts'
 import { registerMeetups } from './meetups.ts'
+import { registerDelivery } from './delivery.ts'
 import { registerPayments } from './payments.ts'
 import { actor, ApiError, beginWrite, db, fail, hash, isBusy, transaction } from './shared.ts'
 import { registerTransactions } from './transactions.ts'
@@ -158,6 +159,7 @@ export async function buildApp({ logger = false, buyerDispatch }: { logger?: boo
   if (buyerDispatch) startBuyerDispatch(app, buyerDispatch)
   registerMeetups(app)
   registerPayments(app)
+  registerDelivery(app)
   registerVoice(app, buyerDispatch?.buyerId)
   registerChats(app)
   return app

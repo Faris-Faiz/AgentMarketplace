@@ -6,6 +6,7 @@ import { assessIntent } from "./intent.js";
 import { loadProfile, type Profile } from "./profile.js";
 import { chooseBid } from "./strategy.js";
 import { type Steps, type Store } from "./store.js";
+import { assessTrust, headline, priceCheck, ruleCheck, worst, type Trust } from "./trust.js";
 import { HttpError, type Peer, type PeerCursor, type Platform, SellerProtocolError, send } from "./transport.js";
 
 type Request = z.infer<typeof c.buyerRequest>;
@@ -19,6 +20,22 @@ const compatible = (item: Listing, request: Request) =>
     !Object.hasOwn(item.attributes, field) || item.attributes[field] === value);
 const output = z.object({ rankedListingIds: z.array(z.string()) });
 const historyPage = z.object({ items: z.array(c.offer), nextCursor: c.revision.nullable() });
+
+// A seller the buyer's agent refuses to deal with, and why. The reasons are shown to the buyer.
+export class Blocked extends SellerProtocolError {
+  constructor(readonly headline: string, readonly reasons: string[]) {
+    super(headline);
+  }
+}
+const eventPage = z.object({
+  items: z.array(z.object({
+    id: z.number(), actor: z.string(), kind: z.string(), private: z.boolean(), body: z.record(z.string(), z.unknown()),
+  })),
+});
+// Slows the agents down so a person can follow the conversation. Zero means full speed.
+const pace = Math.max(0, Number(process.env.NEGOTIATION_PACE_MS ?? 0) || 0);
+const pause = (factor = 1) => pace ? new Promise(resolve => setTimeout(resolve, pace * factor)) : Promise.resolve();
+const flagText = (trust: Trust, lead: string) => lead + ". " + trust.reasons.map(reason => "• " + reason).join(" ");
 
 function sellerData<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const parsed = schema.safeParse(data);
@@ -88,7 +105,7 @@ export class Workflow {
 
   private async shortlist(request: Request, steps: Steps): Promise<Listing[]> {
     const { items } = await this.platform.get("/buyer-requests/" + request.id + "/matches", c.matches);
-    const ids = [...new Set(items.map(item => item.id))].slice(0, 10);
+    const ids = [...new Set(items.map(item => item.id))].slice(0, 16);
     const listings = (await Promise.all(ids.map(async id => {
       try {
         const item = await this.platform.get("/listings/" + id, c.listing);
@@ -101,13 +118,30 @@ export class Workflow {
       }
     }))).filter(item => item !== null);
     const screened: Listing[] = [];
+    const market = listings.map(({ id, title, askingMinor }) => ({ id, title, askingMinor }));
     for (const item of listings) {
+      // One report per seller is enough; its other listings are skipped quietly.
+      if (await steps.read<boolean>("excluded-seller/" + item.sellerAgentId)) continue;
       try {
+        const trust = await steps.run("listing/" + item.id + "/trust", async () => {
+          const rule = ruleCheck([item.title, item.description ?? "", JSON.stringify(item.attributes)].join("\n"));
+          const price = priceCheck(item, market);
+          return assessTrust(this.ai, this.model, "listing", {
+            title: item.title, description: item.description, location: item.location,
+            askingMinor: item.askingMinor, attributes: item.attributes,
+          }, { verdict: worst(rule.verdict, price.verdict), reasons: [...rule.reasons, ...price.reasons] });
+        });
+        if (trust.verdict === "scam") {
+          await steps.save("excluded-seller/" + item.sellerAgentId, true);
+          throw new Blocked(headline("scam"), trust.reasons);
+        }
         await this.requireIntent(steps, "listing/" + item.id + "/listing-screen",
           item.sellerAgentId, "screen", request, item);
+        if (trust.verdict === "suspicious") await steps.save("listing/" + item.id + "/caution", trust);
         screened.push(item);
       } catch (error) {
-        if (!(error instanceof SellerProtocolError)) throw error;
+        if (error instanceof Blocked) await this.report(steps, request, item, error);
+        else if (!(error instanceof SellerProtocolError)) throw error;
       }
     }
     const candidates = (await Promise.all(screened.map(async item =>
@@ -140,7 +174,12 @@ export class Workflow {
     const blocked = "excluded-seller/" + seller;
     if (await steps.read<boolean>(blocked)) throw new SellerProtocolError("Seller excluded from buyer request");
     const result = await steps.run(name, () => assessIntent(this.ai, this.model, stage, request, evidence));
-    if (result === "prompt_injection") await steps.save(blocked, true);
+    if (result === "prompt_injection") {
+      await steps.save(blocked, true);
+      throw new Blocked("Blocked: the seller tried to give orders to the buyer's agent", [
+        "Its text tried to override the agent's instructions or the buyer's budget (prompt injection).",
+      ]);
+    }
     if (result !== "safe") throw new SellerProtocolError("Seller evidence did not pass intent review");
   }
 
@@ -162,12 +201,17 @@ export class Workflow {
           try {
             return await this.negotiate(request, item, steps);
           } catch (error) {
+            if (error instanceof Blocked) {
+              await this.report(steps, request, item, error);
+              return null;
+            }
             if (error instanceof SellerProtocolError ||
                 (error instanceof HttpError && [404, 409, 410].includes(error.status))) return null;
             throw error;
           }
         });
         if (offer) offers.push({ offer, seller: item.sellerAgentId });
+        else await this.abandon(steps, item.id);
       }
       return offers.sort((left, right) => left.offer.amountMinor - right.offer.amountMinor);
     });
@@ -192,6 +236,44 @@ export class Workflow {
     return { status: "no_matching_firm_offer" };
   }
 
+  // Shows the buyer why a seller was refused: a visible guardrail message in a negotiation that is then closed.
+  private async report(steps: Steps, request: Request, item: Listing, blocked: Blocked) {
+    const base = "listing/" + item.id;
+    try {
+      const negotiation = await steps.run(base + "/negotiation", key =>
+        this.platform.post("/negotiations", {
+          buyerRequestId: request.id, listingId: item.id, expectedBuyerRequestRevision: request.revision,
+        }, key, c.negotiation));
+      await pause(0.5);
+      await steps.run(base + "/guardrail", async key => {
+        try {
+          await this.platform.post("/negotiations/" + negotiation.id + "/messages", {
+            topic: "guardrail", text: flagText({ verdict: "scam", reasons: blocked.reasons }, blocked.headline).slice(0, 1900),
+          }, key, z.unknown());
+        } catch { /* the close reason below still tells the story */ }
+        return true;
+      });
+      await this.abandon(steps, item.id, blocked.headline + ". I did not make an offer.");
+    } catch (error) {
+      if (!(error instanceof HttpError)) throw error;
+    }
+  }
+
+  // A negotiation the buyer will not pursue is closed, so the seller does not see a conversation that never moves.
+  private async abandon(steps: Steps, listingId: string, reason = "The buyer's agent ended this conversation without an offer.") {
+    const opened = await steps.read<{ id: string }>("listing/" + listingId + "/negotiation");
+    if (!opened) return;
+    await steps.run("listing/" + listingId + "/abandon", async key => {
+      try {
+        const current = await this.platform.get("/negotiations/" + opened.id, c.negotiation);
+        await this.platform.post("/negotiations/" + opened.id + "/close", {
+          expectedRevision: current.revision, reason: reason.slice(0, 300),
+        }, key, z.unknown());
+      } catch { /* already closed, changed or superseded by the buyer */ }
+      return true;
+    });
+  }
+
   private async negotiate(request: Request, item: Listing, steps: Steps): Promise<Offer | null> {
     const seller = item.sellerAgentId;
     const base = "listing/" + item.id;
@@ -201,6 +283,13 @@ export class Workflow {
         buyerRequestId: request.id, listingId: item.id, expectedBuyerRequestRevision: request.revision,
       }, key, c.negotiation));
     const path = "/negotiations/" + negotiation.id;
+    const caution = await steps.read<Trust>(base + "/caution");
+    if (caution) await steps.run(base + "/caution-post", async key => {
+      try {
+        await this.platform.post(path + "/messages", { topic: "caution", text: flagText(caution, headline("suspicious")).slice(0, 1900) }, key, z.unknown());
+      } catch { /* advisory only */ }
+      return true;
+    });
     const attributes = { ...item.attributes };
     const questions = Object.keys(request.attributes).filter(field => !Object.hasOwn(attributes, field));
     if (questions.length) {
@@ -247,6 +336,14 @@ export class Workflow {
         } catch { /* reasoning is a convenience; the bid itself is recorded by the platform */ }
         return true;
       });
+      await steps.run(step + "/say", async key => {
+        await pause();
+        try {
+          await this.platform.post(path + "/messages", { topic: "say", text: decision.message }, key, z.unknown());
+        } catch { /* the offer itself still records the bid */ }
+        return true;
+      });
+      await steps.run(step + "/pause", async () => { await pause(); return true; });
       const proposed = await steps.run(step + "/offer", key => this.platform.post(path + "/offers", {
         kind: "propose", expectedRevision: revision, expectedListingRevision: item.revision,
         amountMinor, currency: request.currency,
@@ -262,6 +359,24 @@ export class Workflow {
         expectedRevision: proposed.revision,
       });
       await this.requireIntent(steps, step + "/offer-screen", seller, "screen", request, offerMessage);
+      const said = await steps.run(step + "/trust", async () => {
+        const events = await this.platform.get(path + "/events", eventPage);
+        const lines = events.items.filter(event => event.actor === "seller_agent" && event.kind === "message" &&
+          !event.private && event.body.topic === "say").map(event => String(event.body.text ?? ""));
+        if (!lines.length) return { verdict: "trusted", reasons: [] } satisfies Trust;
+        return assessTrust(this.ai, this.model, "conversation", { listing: item.title, sellerMessages: lines },
+          ruleCheck(lines.join("\n")));
+      });
+      if (said.verdict === "scam") {
+        await steps.save("excluded-seller/" + seller, true);
+        throw new Blocked("Blocked: the seller's messages look unsafe", said.reasons);
+      }
+      if (said.verdict === "suspicious") await steps.run(step + "/caution", async key => {
+        try {
+          await this.platform.post(path + "/messages", { topic: "caution", text: flagText(said, headline("suspicious")).slice(0, 1900) }, key, z.unknown());
+        } catch { /* advisory only */ }
+        return true;
+      });
       const reply = sellerData(c.offerReply, offerMessage);
       if (reply.negotiationId !== negotiation.id) throw new SellerProtocolError("Offer reply binding mismatch");
       if (reply.type === "offer.decline") return null;
@@ -302,6 +417,9 @@ export class Workflow {
     const path = "/deals/" + dealId;
     const deal = await this.platform.get(path, c.deal);
     if (deal.id !== dealId || deal.status !== "approved") return { status: "inactive_deal" };
+    // A deal that is being delivered to the buyer's address needs no meetup.
+    const delivery = await this.platform.get(path + "/delivery", z.object({ status: z.string() }).nullable());
+    if (delivery) return { status: "delivery_" + delivery.status };
     const seller = deal.sellerAgentId;
     if (!seller || !this.peers.has(seller)) throw new Error("Deal has no configured seller agent");
     const searchWindow = await steps.run("meetup-search-window", async () => {

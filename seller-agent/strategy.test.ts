@@ -32,3 +32,13 @@ test('bad or missing model output falls back to the fixed rules', async () => {
   assert.equal(await createPriceStrategy(async () => { throw new Error('down'); }, profile)(state, fallback), null);
   assert.equal(await createPriceStrategy(async () => '{}', { soul: '', skills: [] })(state, fallback), null);
 });
+
+test('the seller’s public message reaches the buyer but never states the floor', async () => {
+  const fallback = { amountMinor: 13000, firm: false };
+  const say = (message: unknown) => createPriceStrategy(async () => JSON.stringify({ amountMinor: 12500, firm: false, rationale: 'r', message, skills: [] }), profile);
+  assert.equal((await say('Thanks for the offer, this one is brand new with warranty.')(state, fallback))?.message, 'Thanks for the offer, this one is brand new with warranty.');
+  const floor = state.floorMinor / 100;
+  for (const leak of [`I can't go below RM${floor}.`, `My lowest is RM ${floor.toFixed(2)}`, `floor ${floor.toLocaleString('en-US')}`])
+    assert.equal((await say(leak)(state, fallback))?.message, '', leak);
+  assert.equal((await say(undefined)(state, fallback))?.message, '');
+});

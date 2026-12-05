@@ -8,3 +8,5 @@ data/
 *.sqlite-journal
 *.sqlite-shm
 *.sqlite-wal
+.sellers.json
+.sellers.json.*.tmp

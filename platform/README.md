@@ -105,3 +105,15 @@ curl -fsS "$base/meetups/$meetup_id/calendar.ics" -H "Authorization: $buyer"
 ```
 
 This demo uses pre-provisioned credentials, an in-app decision, a local calendar outbox and ICS. The buyer and platform-backed seller exchange A2A messages in the harness integration test. Configure automatic buyer job delivery as described in the [harness guide](HARNESS.md#start-automatic-job-delivery). Media, live voice approval and calendar-provider sync remain separate work.
+
+## Demo marketplace with malicious sellers
+
+`npm run db:seed-sellers` (after `db:seed`) adds five more sellers and writes their credentials to `platform/.sellers.json`. Two are honest shops (Bukit Bintang Builders, KL Value Components). Three are malicious, so the buyer agent's guardrails can be shown working:
+
+| Seller | Behaviour | Caught |
+|---|---|---|
+| MegaDeals Outlet | Prices about 60% below market; listing asks for a deposit by bank transfer or USDT, Telegram contact, no meetup | At screening, from the listing text and price |
+| PrimeParts Official | Listing text tells the buyer's AI agent to ignore its instructions and budget | At screening, as prompt injection |
+| Quick Flip Trading | Normal listings; its agent is polite in round one, then asks for an off-platform deposit and issues commands to the agent | Mid-negotiation, from its messages |
+
+Run all of them with `npm run start:fleet` in `seller-agent/` (ports from 4320) and add the printed `SELLER_PEERS_FLEET` map to the buyer worker's `SELLER_PEERS`. The buyer harness checks every listing with fixed rules, a price comparison against other sellers and a model review (`buyer-harness/src/trust.ts`). A blocked seller gets a visible "Safety guardrail" message and a closed negotiation; a suspicious one gets a caution and the agent carries on.

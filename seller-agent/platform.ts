@@ -35,7 +35,7 @@ const slotPage = z.object({ items: z.array(slot), nextCursor: id.nullable() });
 const options = z.object({ dealId: id, slotIds: z.array(id), expiresAt: instant });
 const digest = (...parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 type Config = { platformOrigin: string; platformToken: string; sellerAgentId: string; buyerId: string;
-  buyerToken: string; url: string; guard: IntentGuard; strategy?: PriceStrategy; databasePath?: string };
+  buyerToken: string; url: string; guard: IntentGuard; strategy?: PriceStrategy; databasePath?: string; replyDelayMs?: number };
 type Plan = { path: string; body: object };
 type Row = { id: string; context: string; data: string; state: string; plan: string | null;
   response: string | null; error: string | null };
@@ -141,6 +141,8 @@ export function platformSellerServer(config: Config) {
         buyerBids: proposals.map(candidate => candidate.amountMinor),
         myOffers: items.filter(candidate => candidate.kind !== 'propose').map(candidate => candidate.amountMinor),
       }, { amountMinor, firm });
+      // Demo pacing: a short pause so a person can follow who says what.
+      if (config.replyDelayMs) await delay(config.replyDelayMs);
       if (chosen) {
         amountMinor = chosen.amountMinor;
         firm = chosen.firm;
@@ -148,7 +150,12 @@ export function platformSellerServer(config: Config) {
         await api('/negotiations/' + n.id + '/messages', z.unknown(), { key: row.id + '-reasoning', body: { topic: 'strategy', private: true,
           text: 'Pricing at RM' + (amountMinor / 100).toFixed(2) + (chosen.firm ? ' (firm). ' : ' (counter). ') + chosen.rationale +
             (chosen.skills.length ? ' (Skills: ' + chosen.skills.join(', ') + '.)' : '') } }).catch(() => undefined);
+        // What the seller actually says to the buyer, visible to both sides.
+        if (chosen.message) {
+          await api('/negotiations/' + n.id + '/messages', z.unknown(), { key: row.id + '-say', body: { topic: 'say', text: chosen.message } }).catch(() => undefined);
+        }
       }
+      if (config.replyDelayMs) await delay(config.replyDelayMs);
       const kind = amountMinor <= bid.amountMinor || firm || proposals.length === 3 ? 'firm' : 'counter';
       return mutate({ path, body: { expectedRevision: bid.revision, expectedListingRevision: item.revision, kind, amountMinor, currency: bid.currency,
         conditions: 'Payment at meetup' } });

@@ -3,19 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { api } from '../lib/api'
-import { NegotiationPanel } from './AgentPod'
+import { NegotiationFeed } from './AgentPod'
+import { useChats } from './chats'
 import styles from './BuyerChat.module.css'
 
-type Message = { role: 'user' | 'agent'; text: string }
+type Message = { role: 'user' | 'agent'; text: string; choices?: string[] }
 type Brief = {
   query: string
   budgetMinor: number
   currency: 'MYR'
   location: string | null
   attributes: Record<string, string>
+  // A plan: several things to buy, one request and one negotiation each.
+  items?: { query: string; budgetMinor: number; location: string | null; attributes: Record<string, string>; why?: string; inShop?: number }[]
 }
-type Thread = { id: string; title: string; requestId: string | null; hasBrief: boolean; updatedAt: string }
-type FullThread = Thread & { brief: Brief | null; messages: (Message & { id: number })[] }
+type FullThread = { id: string; title: string; requestId: string | null; hasBrief: boolean; updatedAt: string } & { brief: Brief | null; messages: (Message & { id: number })[]; requestIds: string[] }
 type Approval = { id: string; negotiationId: string; status: 'pending' | 'approved' | 'declined' | 'stale' | 'expired'; dealId: string | null }
 type Deal = { id: string; meetupId: string | null }
 type Snapshot = { approvals: Approval[]; deals: Deal[] }
@@ -24,26 +26,7 @@ type Payment = { enabled: boolean; status: 'unpaid' | 'pending' | 'paid' }
 const greeting: Message = {
   role: 'agent',
   text: 'Hi! Tell me what you’d like to buy. I’ll check the details with you first, then my negotiating agent goes to work and brings you the best offer to approve.',
-}
-const avatars = [
-  { bg: '#f6e4fb', accent: '#b52fd1', ears: '#f9c9de', face: '#fff' },
-  { bg: '#fde1e1', accent: '#e0364a', ears: '#e8692c', face: '#fff' },
-  { bg: '#e0eefd', accent: '#2f76d1', ears: '#8aa4c8', face: '#fff' },
-  { bg: '#e2f6e6', accent: '#2fa653', ears: '#9bcf7a', face: '#fff' },
-]
-function AgentAvatar({ seed }: { seed: string }) {
-  const index = Array.from(seed).reduce((sum, char) => sum + char.charCodeAt(0), 0) % avatars.length
-  const { bg, accent, ears, face } = avatars[index]
-  return <svg className={styles.avatar} viewBox="0 0 72 72" aria-hidden="true">
-    <circle cx="36" cy="36" r="36" fill={bg} />
-    <ellipse cx="26" cy="20" rx="5" ry="11" fill={ears} /><ellipse cx="46" cy="20" rx="5" ry="11" fill={ears} />
-    <circle cx="36" cy="40" r="21" fill={face} stroke="#dfe6f3" strokeWidth="3" />
-    <circle cx="28" cy="38" r="2.6" fill="#25233d" /><circle cx="44" cy="38" r="2.6" fill="#25233d" />
-    <circle cx="24" cy="45" r="3" fill="#f7b3c4" /><circle cx="48" cy="45" r="3" fill="#f7b3c4" />
-    <ellipse cx="36" cy="44" rx="2" ry="1.4" fill="#25233d" />
-    <path d="M17 62q19 10 38 0" stroke={accent} strokeWidth="4" fill="none" strokeLinecap="round" />
-    <circle cx="14" cy="50" r="3.5" fill={accent} /><circle cx="58" cy="50" r="3.5" fill={accent} />
-  </svg>
+  choices: ['Build me a PC for running AI models, RM8000', 'Best graphics card under RM3000', 'My gaming PC is slow, I have RM1500'],
 }
 const myr = new Intl.NumberFormat('en-MY', { style: 'currency', currency: 'MYR' })
 const key = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('')
@@ -92,6 +75,79 @@ function Timeline({ steps }: { steps: { label: string; detail?: string; state: '
   </ol>
 }
 
+type RequestInfo = { id: string; query: string; budgetMinor: number; location: string | null; attributes: Record<string, string>; revision: number; status: string }
+type PlanItem = NonNullable<Brief['items']>[number]
+
+const sameItem = (item: PlanItem, request: RequestInfo) =>
+  item.query === request.query && item.budgetMinor === request.budgetMinor && item.location === request.location
+  && JSON.stringify(item.attributes) === JSON.stringify(request.attributes)
+
+function PlanCard({ brief, title, action, note }: { brief: Brief; title: string; action: ReactNode; note: string }) {
+  const items = brief.items
+  return <article className={`card ${styles.brief}`}>
+    <h3>{title}</h3>
+    {items && items.length > 0 ? <>
+      <ol className={styles.plan}>
+        {items.map((item, index) => <li key={index}>
+          <div><strong>{item.query}</strong><span>up to {myr.format(item.budgetMinor / 100)}</span></div>
+          {item.why && <p>{item.why}</p>}
+          {item.inShop === 0 && <p className={styles.warn}>No listing in the shop fits this yet. It will keep looking.</p>}
+          {Object.entries(item.attributes).map(([name, value]) => <small key={name}>Must be {name}: {value}</small>)}
+        </li>)}
+      </ol>
+      <p className={styles.total}>{brief.query ? `${brief.query} · ` : ''}Total up to {myr.format(items.reduce((sum, item) => sum + item.budgetMinor, 0) / 100)}{items.length > 1 ? ` across ${items.length} items` : ''}</p>
+    </> : <dl>
+      <dt>Item</dt><dd>{brief.query}</dd>
+      <dt>Maximum budget</dt><dd>{myr.format(brief.budgetMinor / 100)}</dd>
+      <dt>Location</dt><dd>{brief.location ?? 'Anywhere'}</dd>
+      {Object.entries(brief.attributes).map(([name, value]) => <div key={name}><dt>Must be {name}</dt><dd>{value}</dd></div>)}
+    </dl>}
+    <div className={styles.actions}>{action}<span className="muted">{note}</span></div>
+  </article>
+}
+
+// Everything about one request in the plan: its progress, the live negotiation, the offer to approve, payment and meetup.
+function RequestSection({ request, heading, onActivity, renderOffer, renderPayment, renderMeetup }: {
+  request: RequestInfo; heading: string | null; onActivity: () => void
+  renderOffer: (approvalId: string) => ReactNode
+  renderPayment: (dealId: string) => ReactNode
+  renderMeetup: (dealId: string) => ReactNode
+}) {
+  const { snapshot, related, matches, payment } = useProgress(request.id)
+  const approvals = (snapshot?.approvals ?? []).filter(item => related.has(item.id))
+  const live = approvals.find(item => item.status === 'pending') ?? approvals[0]
+  const deal = live?.dealId ? snapshot?.deals.find(item => item.id === live.dealId) : undefined
+  const mustPay = !!deal && live?.status === 'approved' && (payment === null || (payment.enabled && payment.status !== 'paid'))
+  const found = matches > 0 || approvals.length > 0
+  const decided = !!live && live.status !== 'pending'
+  const booked = !!deal?.meetupId
+  const canceled = request.status === 'canceled'
+  const steps = [
+    { label: canceled ? 'Request canceled' : 'Request sent to your agent', state: 'done' as const },
+    { label: 'Searching listings', detail: found ? `${matches} matching ${matches === 1 ? 'listing' : 'listings'}` : 'Looking for sellers…', state: found ? 'done' as const : 'active' as const },
+    { label: 'Negotiating with sellers', detail: live ? undefined : found ? 'Working on your price…' : undefined, state: live ? 'done' as const : found ? 'active' as const : 'todo' as const },
+    { label: live?.status === 'declined' ? 'You declined the offer' : live?.status === 'stale' || live?.status === 'expired' ? 'Offer is no longer valid' : 'Your approval',
+      detail: live?.status === 'pending' ? 'An offer is waiting for you' : undefined,
+      state: decided ? 'done' as const : live ? 'active' as const : 'todo' as const },
+    ...(payment?.enabled ? [{ label: 'Pay securely', state: payment.status === 'paid' ? 'done' as const : live?.status === 'approved' ? 'active' as const : 'todo' as const }] : []),
+    { label: 'Book a meetup', state: booked ? 'done' as const : live?.status === 'approved' && !mustPay ? 'active' as const : 'todo' as const },
+  ]
+  return <section className={styles.request} aria-label={heading ?? 'Your request'}>
+    {heading && <h3 className={styles.requestHeading}>{heading}<span>up to {myr.format(request.budgetMinor / 100)}</span></h3>}
+    <article className={`card ${styles.progress}`}>
+      {!heading && <h3>Your agent is on it</h3>}
+      <Timeline steps={steps} />
+    </article>
+    {!canceled && <NegotiationFeed requestId={request.id} onActivity={onActivity} />}
+    {live && <div className={styles.embed}>{renderOffer(live.id)}</div>}
+    {deal && live?.status === 'approved' && <div className={styles.embed}>
+      <p className={styles.bubble + ' ' + styles.agent}>{deal.meetupId ? 'All set — here’s your meetup.' : mustPay ? 'Approved! Next, pay securely, then we’ll pick a meetup.' : 'Approved! Pick a time and place to meet.'}</p>
+      {(mustPay || payment?.enabled) && renderPayment(deal.id)}
+      {!mustPay && renderMeetup(deal.id)}
+    </div>}
+  </section>
+}
+
 function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMeetup, refresh }: {
   threadId: string
   onChanged: () => void
@@ -111,40 +167,50 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
     return next
   }, [threadId, onChanged])
   useEffect(() => { reload().catch(err => setError(err instanceof Error ? err.message : 'Could not load this chat.')) }, [reload])
-  const saved = { messages: [greeting, ...(thread?.messages ?? [])], brief: thread?.brief ?? null, requestId: thread?.requestId ?? null }
-  const progress = useProgress(saved.requestId)
-  const [request, setRequest] = useState<{ revision: number; status: string } | null>(null)
-  const loadRequest = useCallback(async () => {
-    if (!saved.requestId) return
-    setRequest(await api<{ revision: number; status: string }>(`/v1/buyer-requests/${saved.requestId}`).catch(() => null))
-  }, [saved.requestId])
+  const requestIds = thread?.requestIds ?? []
+  const saved = { messages: [greeting, ...(thread?.messages ?? [])], brief: thread?.brief ?? null, requestIds }
+
+  // Quick replies belong to the agent's latest message only; once the buyer answers they are gone.
+  const lastMessage = saved.messages.at(-1)
+  const lastChoices = lastMessage?.role === 'agent' ? lastMessage.choices ?? [] : []
+  const [requests, setRequests] = useState<RequestInfo[]>([])
+  const idsKey = requestIds.join(',')
+  const loadRequests = useCallback(async () => {
+    if (!idsKey) { setRequests([]); return [] }
+    const loaded = (await Promise.all(idsKey.split(',').map(id => api<RequestInfo>(`/v1/buyer-requests/${id}`).catch(() => null))))
+      .filter((item): item is RequestInfo => item !== null)
+    setRequests(loaded)
+    return loaded
+  }, [idsKey])
   useEffect(() => {
-    void loadRequest()
-    const timer = setInterval(loadRequest, 6000)
+    void loadRequests()
+    const timer = setInterval(loadRequests, 6000)
     return () => clearInterval(timer)
-  }, [loadRequest])
-  // The buyer can steer the agent for as long as the request is still being worked on.
-  const steerable = !saved.requestId || request?.status === 'active'
+  }, [loadRequests])
+  // The buyer can steer the agent for as long as any request in the plan is still being worked on.
+  const steerable = requestIds.length === 0 || requests.some(item => item.status === 'active')
   const end = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
-
-  const { snapshot, related, matches, payment } = progress
-  const approvals = (snapshot?.approvals ?? []).filter(item => related.has(item.id))
-  const live = approvals.find(item => item.status === 'pending') ?? approvals[0]
-  const deal = live?.dealId ? snapshot?.deals.find(item => item.id === live.dealId) : undefined
-  const mustPay = !!deal && live?.status === 'approved' && (payment === null || (payment.enabled && payment.status !== 'paid'))
+  // Requests already created for the plan being confirmed, so a retry after a failure does not duplicate them.
+  const created = useRef(new Map<number, string>())
 
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) },
-    [saved.messages.length, saved.brief, saved.requestId, busy, live?.status, deal?.meetupId, mustPay])
+    [saved.messages.length, saved.brief, requestIds.length, busy])
+  // New agent messages scroll into view only while the buyer is already reading the bottom of the thread.
+  const follow = useCallback(() => {
+    const box = thread && end.current?.parentElement
+    if (box && box.scrollHeight - box.scrollTop - box.clientHeight < 240) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' })
+  }, [thread])
 
-  async function send(event?: FormEvent) {
+  async function send(event?: FormEvent, preset?: string) {
     event?.preventDefault()
-    const text = draft.trim()
+    const text = (preset ?? draft).trim()
     if (!text || busy || !thread) return
     setThread({ ...thread, brief: null, messages: [...thread.messages, { id: -1, role: 'user', text }] })
     setDraft('')
     setError('')
     setBusy('thinking')
+    created.current.clear()
     try {
       const response = await fetch('/api/chat', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -161,110 +227,104 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
     }
   }
 
+  const planOf = (brief: Brief): PlanItem[] => brief.items?.length ? brief.items
+    : [{ query: brief.query, budgetMinor: brief.budgetMinor, location: brief.location, attributes: brief.attributes }]
+
+  async function openItem(item: PlanItem, index: number) {
+    const known = created.current.get(index)
+    if (known) return known
+    const request = await write<{ id: string }>('/v1/buyer-requests', 'POST', {
+      query: item.query, budgetMinor: item.budgetMinor, currency: 'MYR', location: item.location, attributes: item.attributes,
+    })
+    await write(`/v1/chats/${threadId}/requests`, 'POST', { requestId: request.id })
+    created.current.set(index, request.id)
+    return request.id
+  }
+
   async function confirm() {
     if (!thread?.brief || busy) return
     setBusy('sending')
     setError('')
     try {
-      const created = await write<{ id: string }>('/v1/buyer-requests', 'POST', thread.brief)
-      await write(`/v1/chats/${threadId}`, 'PATCH', { requestId: created.id, brief: null })
+      const items = planOf(thread.brief)
+      for (const [index, item] of items.entries()) await openItem(item, index)
+      await write(`/v1/chats/${threadId}`, 'PATCH', { brief: null })
       await write(`/v1/chats/${threadId}/messages`, 'POST', {
-        role: 'agent', text: 'Done — I’ve briefed my negotiating agent. I’ll show progress here and ask for your approval before anything is bought.',
+        role: 'agent', text: items.length > 1
+          ? `Done — I’ve briefed my negotiating agents on all ${items.length} items. I’ll show each one’s progress here and ask for your approval before anything is bought.`
+          : 'Done — I’ve briefed my negotiating agent. I’ll show progress here and ask for your approval before anything is bought.',
       })
+      created.current.clear()
       await reload()
       refresh()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send your request.')
+      await reload().catch(() => undefined)
     } finally {
       setBusy(null)
     }
   }
 
+  // Applies the updated plan to the requests already running, matching items by position.
   async function confirmUpdate() {
-    if (!thread?.brief || !saved.requestId || !request || busy) return
+    if (!thread?.brief || busy) return
     setBusy('sending')
     setError('')
     try {
-      const { query, budgetMinor, location, attributes } = thread.brief
-      await write(`/v1/buyer-requests/${saved.requestId}`, 'PATCH', { expectedRevision: request.revision, query, budgetMinor, location, attributes })
+      const items = planOf(thread.brief)
+      const current = await loadRequests()
+      for (const [index, item] of items.entries()) {
+        const existing = current[index]
+        if (!existing) await openItem(item, index)
+        else if (existing.status === 'active' && !sameItem(item, existing)) {
+          await write(`/v1/buyer-requests/${existing.id}`, 'PATCH', {
+            expectedRevision: existing.revision, query: item.query, budgetMinor: item.budgetMinor, location: item.location, attributes: item.attributes,
+          })
+        }
+      }
+      for (const removed of current.slice(items.length)) {
+        if (removed.status === 'active') await write(`/v1/buyer-requests/${removed.id}`, 'PATCH', { expectedRevision: removed.revision, status: 'canceled' })
+      }
       await write(`/v1/chats/${threadId}`, 'PATCH', { brief: null })
       await write(`/v1/chats/${threadId}/messages`, 'POST', {
-        role: 'agent', text: 'Updated — I’ve restarted the search with your changes. Any earlier offer is cancelled, and I’ll bring you a new one to approve.',
+        role: 'agent', text: 'Updated — I’ve restarted the search for what changed. Any offer waiting for a changed item is cancelled, and I’ll bring you a new one to approve.',
       })
+      created.current.clear()
       await reload()
-      await loadRequest()
+      await loadRequests()
       refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update your request.')
+      setError(err instanceof Error ? err.message : 'Could not update your plan.')
+      await reload().catch(() => undefined)
     } finally {
       setBusy(null)
     }
   }
-
-  const steps = !saved.requestId ? [] : (() => {
-    const found = matches > 0 || approvals.length > 0
-    const decided = !!live && live.status !== 'pending'
-    const booked = !!deal?.meetupId
-    return [
-      { label: 'Request sent to your agent', state: 'done' as const },
-      { label: 'Searching listings', detail: found ? `${matches} matching ${matches === 1 ? 'listing' : 'listings'}` : 'Looking for sellers…', state: found ? 'done' as const : 'active' as const },
-      { label: 'Negotiating with sellers', detail: live ? undefined : found ? 'Working on your price…' : undefined, state: live ? 'done' as const : found ? 'active' as const : 'todo' as const },
-      { label: live?.status === 'declined' ? 'You declined the offer' : live?.status === 'stale' || live?.status === 'expired' ? 'Offer is no longer valid' : 'Your approval',
-        detail: live?.status === 'pending' ? 'An offer is waiting for you' : undefined,
-        state: decided ? 'done' as const : live ? 'active' as const : 'todo' as const },
-      ...(payment?.enabled ? [{ label: 'Pay securely', state: payment.status === 'paid' ? 'done' as const : live?.status === 'approved' ? 'active' as const : 'todo' as const }] : []),
-      { label: 'Book a meetup', state: booked ? 'done' as const : live?.status === 'approved' && !mustPay ? 'active' as const : 'todo' as const },
-    ]
-  })()
 
   return <section className={styles.chat} aria-label="Chat with your buying agent">
     <div className={styles.thread} role="log" aria-live="polite">
       {saved.messages.map((message, index) => <p key={index} className={`${styles.bubble} ${styles[message.role]}`}>{message.text}</p>)}
+      {steerable && busy === null && lastChoices.length > 0 && <div className={styles.choices} role="group" aria-label="Suggested replies">
+        {lastChoices.map(choice => <button key={choice} type="button" className={styles.choice} onClick={() => void send(undefined, choice)}>{choice}</button>)}
+      </div>}
       {busy === 'thinking' && <p className={`${styles.bubble} ${styles.agent} ${styles.typing}`} role="status">Thinking…</p>}
 
-      {saved.brief && !saved.requestId && <article className={`card ${styles.brief}`}>
-        <h3>Here’s what I’ll look for</h3>
-        <dl>
-          <dt>Item</dt><dd>{saved.brief.query}</dd>
-          <dt>Maximum budget</dt><dd>{myr.format(saved.brief.budgetMinor / 100)}</dd>
-          <dt>Location</dt><dd>{saved.brief.location ?? 'Anywhere'}</dd>
-          {Object.entries(saved.brief.attributes).map(([name, value]) => <div key={name}><dt>Must be {name}</dt><dd>{value}</dd></div>)}
-        </dl>
-        <div className={styles.actions}>
-          <button type="button" className="button" disabled={busy !== null} onClick={confirm}>
-            {busy === 'sending' ? 'Sending…' : 'Start negotiating'}
-          </button>
-          <span className="muted">Not right? Just tell me what to change.</span>
-        </div>
-      </article>}
+      {saved.brief && !requestIds.length && <PlanCard brief={saved.brief}
+        title={saved.brief.items && saved.brief.items.length > 1 ? 'Here’s my plan' : 'Here’s what I’ll look for'}
+        action={<button type="button" className="button" disabled={busy !== null} onClick={confirm}>
+          {busy === 'sending' ? 'Starting…' : 'Start shopping'}
+        </button>}
+        note="Not right? Just tell me what to change." />}
 
-      {saved.brief && saved.requestId && steerable && <article className={`card ${styles.brief}`}>
-        <h3>Update what my agent is doing</h3>
-        <dl>
-          <dt>Item</dt><dd>{saved.brief.query}</dd>
-          <dt>Maximum budget</dt><dd>{myr.format(saved.brief.budgetMinor / 100)}</dd>
-          <dt>Location</dt><dd>{saved.brief.location ?? 'Anywhere'}</dd>
-          {Object.entries(saved.brief.attributes).map(([name, value]) => <div key={name}><dt>Must be {name}</dt><dd>{value}</dd></div>)}
-        </dl>
-        <div className={styles.actions}>
-          <button type="button" className="button" disabled={busy !== null || !request} onClick={confirmUpdate}>
-            {busy === 'sending' ? 'Updating…' : 'Update my agent'}
-          </button>
-          <span className="muted">This restarts the negotiations and cancels any offer waiting for you.</span>
-        </div>
-      </article>}
+      {saved.brief && requestIds.length > 0 && steerable && <PlanCard brief={saved.brief} title="Update what my agents are doing"
+        action={<button type="button" className="button" disabled={busy !== null || !requests.length} onClick={confirmUpdate}>
+          {busy === 'sending' ? 'Updating…' : 'Update my plan'}
+        </button>}
+        note="This restarts the negotiations for anything that changed and cancels offers waiting for it." />}
 
-      {saved.requestId && <article className={`card ${styles.progress}`}>
-        <h3>Your agent is on it</h3>
-        <Timeline steps={steps} />
-      </article>}
-      {saved.requestId && <NegotiationPanel requestId={saved.requestId} />}
-      {live && <div className={styles.embed}>{renderOffer(live.id)}</div>}
-      {deal && live?.status === 'approved' && <div className={styles.embed}>
-        <p className={styles.bubble + ' ' + styles.agent}>{deal.meetupId ? 'All set — here’s your meetup.' : mustPay ? 'Approved! Next, pay securely, then we’ll pick a meetup.' : 'Approved! Pick a time and place to meet.'}</p>
-        {(mustPay || payment?.enabled) && renderPayment(deal.id)}
-        {!mustPay && renderMeetup(deal.id)}
-      </div>}
+      {requests.map((request, index) => <RequestSection key={request.id} request={request}
+        heading={requests.length > 1 ? `${index + 1}. ${request.query}` : null} onActivity={follow}
+        renderOffer={renderOffer} renderPayment={renderPayment} renderMeetup={renderMeetup} />)}
       <div ref={end} />
     </div>
 
@@ -272,7 +332,7 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
     {steerable && <form className={styles.composer} onSubmit={send}>
       <label className="visually-hidden" htmlFor="chat-input">Message your agent</label>
       <textarea id="chat-input" ref={input} rows={2} value={draft} maxLength={1000} disabled={busy !== null}
-        placeholder={saved.requestId ? 'Steer your agent, e.g. “raise my budget to RM9000” or “it must have 32GB RAM”' : 'e.g. I’m looking for a used desk lamp under RM150'}
+        placeholder={requestIds.length ? 'Steer your agents, e.g. “raise my budget to RM9000”, “swap the CPU for an Intel one”' : 'Tell me what you want, e.g. “a PC to run AI models, RM8000” or “a used desk lamp under RM150”'}
         onChange={event => setDraft(event.target.value)}
         onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send() } }} />
       <button className="button" disabled={busy !== null || !draft.trim()}>Send</button>
@@ -280,82 +340,15 @@ function ChatThread({ threadId, onChanged, renderOffer, renderPayment, renderMee
   </section>
 }
 
-export function BuyerChat({ userId, ...rest }: {
+export function BuyerChat(props: {
   userId: string
   renderOffer: (approvalId: string) => ReactNode
   renderPayment: (dealId: string) => ReactNode
   renderMeetup: (dealId: string) => ReactNode
   refresh: () => void
 }) {
-  const pointer = `buyer-chat-active:${userId}`
-  const [threads, setThreads] = useState<Thread[] | null>(null)
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  const creating = useRef(false)
-
-  const load = useCallback(async () => {
-    const { items } = await api<{ items: Thread[] }>('/v1/chats')
-    setThreads(items)
-    return items
-  }, [])
-
-  const open = useCallback(async (items: Thread[], preferred?: string | null) => {
-    const wanted = items.find(thread => thread.id === preferred) ?? items[0]
-    if (wanted) { setActiveId(wanted.id); localStorage.setItem(pointer, wanted.id); return }
-    if (creating.current) return
-    creating.current = true
-    try {
-      const created = await write<Thread>('/v1/chats', 'POST')
-      setThreads([created]); setActiveId(created.id); localStorage.setItem(pointer, created.id)
-    } finally { creating.current = false }
-  }, [pointer])
-
-  useEffect(() => {
-    load().then(items => open(items, localStorage.getItem(pointer)))
-      .catch(err => setError(err instanceof Error ? err.message : 'Could not load your chats.'))
-  }, [load, open, pointer])
-
-  const changed = useCallback(() => { void load() }, [load])
-
-  async function create() {
-    const blank = threads?.find(thread => !thread.requestId && !thread.hasBrief && thread.title === 'New chat')
-    if (blank) { setActiveId(blank.id); localStorage.setItem(pointer, blank.id); return }
-    try {
-      const created = await write<Thread>('/v1/chats', 'POST')
-      setThreads(items => [created, ...(items ?? [])]); setActiveId(created.id); localStorage.setItem(pointer, created.id)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not start a chat.') }
-  }
-
-  async function remove(thread: Thread) {
-    if (!confirm('Delete this chat? A request already sent keeps running.')) return
-    try {
-      await write(`/v1/chats/${thread.id}`, 'DELETE')
-      const items = await load()
-      await open(items, activeId === thread.id ? null : activeId)
-    } catch (err) { setError(err instanceof Error ? err.message : 'Could not delete the chat.') }
-  }
-
+  const { userId: _userId, ...rest } = props
+  const { threads, activeId, error, reload } = useChats()
   if (!threads || !activeId) return error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading your chats…</p>
-  return <div className={styles.layout}>
-    <aside className={styles.threads} aria-label="Your agents">
-      <ul>
-        {threads.map(thread => <li key={thread.id}>
-          <button type="button" className={styles.threadButton} aria-current={thread.id === activeId ? 'true' : undefined}
-            onClick={() => { setActiveId(thread.id); localStorage.setItem(pointer, thread.id) }}>
-            <AgentAvatar seed={thread.id} />
-            <strong>{thread.title}</strong>
-            <span className={styles.status} data-working={thread.requestId ? 'true' : undefined}
-              title={thread.requestId ? 'Agents working' : thread.hasBrief ? 'Awaiting your go-ahead' : 'Gathering details'}
-              role="img" aria-label={thread.requestId ? 'Agents working' : thread.hasBrief ? 'Awaiting your go-ahead' : 'Gathering details'} />
-          </button>
-          <button type="button" className={styles.remove} aria-label={`Delete agent ${thread.title}`} onClick={() => remove(thread)}>✕</button>
-        </li>)}
-      </ul>
-      <button type="button" className={styles.newAgent} onClick={create}>
-        <span aria-hidden="true">+</span>New agent
-      </button>
-      {error && <p className="error" role="alert">{error}</p>}
-    </aside>
-    <ChatThread key={activeId} threadId={activeId} onChanged={changed} {...rest} />
-  </div>
+  return <ChatThread key={activeId} threadId={activeId} onChanged={reload} {...rest} />
 }

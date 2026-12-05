@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api, ApiError } from '../lib/api'
 import { BuyerWorkspace } from './BuyerWorkspace'
+import { ChatSidebar } from './ChatSidebar'
+import { ChatsProvider } from './chats'
+import { BuyerAddress } from './DeliveryAddress'
 import { SellerWorkspace } from './SellerWorkspace'
 
 type Identity = {
@@ -11,10 +14,8 @@ type Identity = {
   role: 'buyer' | 'seller'
 }
 const sections = {
-  buyer: [
-    ['overview', 'Chat', '✎'],
-    ['requests', 'Requests', '◫'],
-  ],
+  // The buyer's navigation is their list of chats, shown in the sidebar instead of links.
+  buyer: [],
   seller: [
     ['overview', 'Dashboard', '⌂'],
     ['assistant', 'Assistant', '✦'],
@@ -43,6 +44,71 @@ function currentSection() {
   return (
     new URLSearchParams(window.location.search).get('section') || 'overview'
   )
+}
+
+// Demo only: lists the seeded sellers so a presenter can show the marketplace from each one's side.
+function SellerSwitcher({ current, busy, onSwitch }: { current: string; busy: boolean; onSwitch: (userId: string) => void }) {
+  const [sellers, setSellers] = useState<{ userId: string; name: string; persona: string }[]>([])
+  useEffect(() => {
+    fetch('/api/demo-sellers').then(response => response.json()).then(body => setSellers(body.items ?? [])).catch(() => undefined)
+  }, [])
+  if (sellers.length < 2) return null
+  return <div className="seller-switch">
+    <label className="nav-label" htmlFor="seller-switch">Viewing as (demo)</label>
+    <select id="seller-switch" value={current} disabled={busy} onChange={event => onSwitch(event.target.value)}>
+      {sellers.map(seller => <option key={seller.userId} value={seller.userId}>
+        {seller.name}{seller.persona === 'honest' ? '' : ' · malicious'}
+      </option>)}
+    </select>
+  </div>
+}
+
+const idempotencyKey = () => Array.from(crypto.getRandomValues(new Uint32Array(4)), part => part.toString(16).padStart(8, '0')).join('')
+type SavedCard = { enabled: boolean; card: { brand: string; last4: string; expMonth: number; expYear: number } | null }
+
+// The buyer's saved card: added once on Stripe's page, then used to pay any approved deal without re-entering it.
+function BuyerWallet() {
+  const [wallet, setWallet] = useState<SavedCard | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const call = useCallback((path: string, method: 'POST' | 'DELETE', body?: object) =>
+    api<any>(path, { method, headers: { 'Idempotency-Key': idempotencyKey() }, ...(body ? { body: JSON.stringify(body) } : {}) }), [])
+
+  useEffect(() => {
+    // Back from Stripe's save-card page: confirm it with the platform, then tidy the address bar.
+    const url = new URL(window.location.href)
+    const session = url.searchParams.get('walletSession')
+    const finish = () => { for (const name of ['walletSession', 'walletCanceled']) url.searchParams.delete(name); window.history.replaceState(window.history.state, '', url) }
+    if (session && /^cs_[A-Za-z0-9_]+$/.test(session)) {
+      call('/v1/wallet/verify', 'POST', { sessionId: session }).then(setWallet).catch(() => setError('Could not confirm the saved card.')).finally(finish)
+    } else {
+      api<SavedCard>('/v1/wallet').then(setWallet).catch(() => undefined)
+      if (url.searchParams.has('walletCanceled')) finish()
+    }
+  }, [call])
+
+  async function add() {
+    setBusy(true); setError('')
+    try {
+      const { url } = await call('/v1/wallet/setup-session', 'POST', {})
+      window.location.assign(url)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not open the card page.'); setBusy(false) }
+  }
+  async function remove() {
+    if (!confirm('Remove your saved card?')) return
+    setBusy(true); setError('')
+    try { setWallet(await call('/v1/wallet', 'DELETE')) } catch (err) { setError(err instanceof Error ? err.message : 'Could not remove the card.') }
+    setBusy(false)
+  }
+  if (!wallet?.enabled) return null
+  return <div className="wallet">
+    <p className="nav-label">Payment</p>
+    {wallet.card
+      ? <p className="wallet-card"><span>💳 {wallet.card.brand.toUpperCase()} •••• {wallet.card.last4}</span>
+        <button type="button" className="linkish" disabled={busy} onClick={remove}>Remove</button></p>
+      : <button type="button" className="wallet-add" disabled={busy} onClick={add}>＋ Save a card for one-tap payments</button>}
+    {error && <p className="error" role="alert">{error}</p>}
+  </div>
 }
 
 export function Workspace() {
@@ -81,7 +147,7 @@ export function Workspace() {
     event.preventDefault()
     await signIn({ sessionToken: token.trim() })
   }
-  async function signIn(credentials: { sessionToken: string } | { demoRole: 'buyer' | 'seller' }) {
+  async function signIn(credentials: { sessionToken: string } | { demoRole: 'buyer' | 'seller'; demoSeller?: string }) {
     setBusy(true)
     setError('')
     try {
@@ -172,10 +238,11 @@ export function Workspace() {
 
   const links = sections[identity.role]
   const active = links.some(([id]) => id === section) || secondary[identity.role].includes(section) ? section : 'overview'
-  return (
+  const shell = (
     <div className="app-shell">
       <aside className="sidebar">
         <Brand />
+        {identity.role === 'buyer' ? <ChatSidebar current={active === 'overview'} onOpen={() => navigate('overview')} /> : <>
         <p className="nav-label">{identity.role} workspace</p>
         <nav aria-label="Workspace">
           <ul>
@@ -195,6 +262,10 @@ export function Workspace() {
             ))}
           </ul>
         </nav>
+        </>}
+        {identity.role === 'buyer' && <><BuyerAddress /><BuyerWallet /></>}
+        {identity.role === 'seller' && <SellerSwitcher current={identity.userId} busy={busy}
+          onSwitch={id => void signIn({ demoRole: 'seller', demoSeller: id })} />}
         <div className="sidebar-bottom">
           <div className="profile-avatar">
             {identity.displayName.charAt(0).toUpperCase()}
@@ -225,11 +296,12 @@ export function Workspace() {
             {identity.role === 'buyer' ? (
               <BuyerWorkspace section={active} onNavigate={navigate} />
             ) : (
-              <SellerWorkspace section={active} name={identity.displayName} onNavigate={navigate} />
+              <SellerWorkspace key={identity.userId} section={active} name={identity.displayName} onNavigate={navigate} />
             )}
           </div>
         </div>
       </main>
     </div>
   )
+  return identity.role === 'buyer' ? <ChatsProvider userId={identity.userId}>{shell}</ChatsProvider> : shell
 }

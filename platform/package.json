@@ -14,6 +14,7 @@
     "db:seed": "node --env-file-if-exists=../.env db/seed.ts",
     "db:seed-market": "node --env-file-if-exists=../.env db/seed-market.ts",
     "db:seed-pc-parts": "node --env-file-if-exists=../.env db/seed-pc-parts.ts",
+    "db:seed-sellers": "node --env-file-if-exists=../.env db/seed-sellers.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import ./db/preload-tests.ts --test",
     "db:import-postgres": "node --env-file-if-exists=../.env db/import-postgres.ts"
