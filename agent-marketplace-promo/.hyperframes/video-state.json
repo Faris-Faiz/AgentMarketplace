@@ -1,0 +1,2389 @@
+{
+  "version": 1,
+  "historyId": "36beae60-ff57-4eae-94ae-65d6776dbd40",
+  "currentRevision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/97/97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "BRIEF.md": {
+      "hash": "3c69405e458728eb9703874a3b42b3f4f404d288623a707f399e20e7033789ba",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/3c/3c69405e458728eb9703874a3b42b3f4f404d288623a707f399e20e7033789ba"
+    },
+    "CLAUDE.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/97/97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "STORYBOARD.md": {
+      "hash": "04af274a5988e636b174eed15c259b7a096136d171cb10d72467e0fd8a2a3ac0",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/04/04af274a5988e636b174eed15c259b7a096136d171cb10d72467e0fd8a2a3ac0"
+    },
+    "assets/keyboard.svg": {
+      "hash": "cc0f0d23e33c62211e499b0440bc939473f2b2f0884386e41d71e8dcb135ef9a",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/cc/cc0f0d23e33c62211e499b0440bc939473f2b2f0884386e41d71e8dcb135ef9a"
+    },
+    "assets/market.css": {
+      "hash": "d32d0acf8c313642296f44365bdc11e4a78a8346ac55cb9603763c7ad26f590e",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/d3/d32d0acf8c313642296f44365bdc11e4a78a8346ac55cb9603763c7ad26f590e"
+    },
+    "assets/offer.wav": {
+      "hash": "12ba8591977dbf9e465c2161c88cd3550e1c4e24278be51eee268f5652b59142",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/12/12ba8591977dbf9e465c2161c88cd3550e1c4e24278be51eee268f5652b59142"
+    },
+    "assets/yes.wav": {
+      "hash": "70f188424e58b5ab73e9e07516b133af426544a1949ddf6187332fb7da143314",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/70/70f188424e58b5ab73e9e07516b133af426544a1949ddf6187332fb7da143314"
+    },
+    "compositions/call.html": {
+      "hash": "304d1cc5942edc2e84db964db05bc91df46c859545cfb966c4766a71ad4a8398",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/30/304d1cc5942edc2e84db964db05bc91df46c859545cfb966c4766a71ad4a8398"
+    },
+    "compositions/close.html": {
+      "hash": "8579c5cf97ab09a276a13facb71a6494a262d64a66235c138d0920e5a71b3a1f",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/85/8579c5cf97ab09a276a13facb71a6494a262d64a66235c138d0920e5a71b3a1f"
+    },
+    "compositions/negotiate.html": {
+      "hash": "c643052798ae7f4d223f5d947b2a7ead3158f299e64aa2e94b5231b293463903",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/c6/c643052798ae7f4d223f5d947b2a7ead3158f299e64aa2e94b5231b293463903"
+    },
+    "compositions/shop.html": {
+      "hash": "5699e1c4e738035c31e51abab179318f7cb7b08abdf25fc01864cee34aaf0812",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/56/5699e1c4e738035c31e51abab179318f7cb7b08abdf25fc01864cee34aaf0812"
+    },
+    "compositions/terms.html": {
+      "hash": "8b6f95a0cf9c11cbdf3dd0212972fc10cd85015284da64079e6f5b2d199f6f06",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/8b/8b6f95a0cf9c11cbdf3dd0212972fc10cd85015284da64079e6f5b2d199f6f06"
+    },
+    "hyperframes.json": {
+      "hash": "53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/53/53dbce1e19aa713cbb12ee0bc4d206143b45ab15e6ffbfcaa8f69572d4d24d50"
+    },
+    "index.html": {
+      "hash": "2601b93a386265f9b4f0d3967976ce310e7d5569ddd8cde5bf904d73ecd600a7",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/26/2601b93a386265f9b4f0d3967976ce310e7d5569ddd8cde5bf904d73ecd600a7"
+    },
+    "meta.json": {
+      "hash": "77a5d6fdc09ad90ff3eb3b1aa2c4b0b8b4545da3d8cf90e8656837566dedb5c3",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/77/77a5d6fdc09ad90ff3eb3b1aa2c4b0b8b4545da3d8cf90e8656837566dedb5c3"
+    },
+    "package.json": {
+      "hash": "64fc93d626d49202f972c83dc944e4a9cb27cc4f6545b168269dbf98d9e09b6d",
+      "content": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/64/64fc93d626d49202f972c83dc944e4a9cb27cc4f6545b168269dbf98d9e09b6d"
+    }
+  },
+  "revisions": {
+    "77e91b36-82ff-4179-97eb-4335e48dff9c": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796440208990,
+      "endedAt": 1796440208993,
+      "files": {
+        "assets/market.css": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/b6/b682fd8b08cc11656eaeb19c5ac178133716d443139814a5987714f9bae97314",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/3c/3ca8ef4ce727aac04e3b650006245127425d202d7ddb399ca4e84c383c734a5f"
+        },
+        "compositions/close.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/87/87661ab259bfec889e643c9c8c44d7623061fb45cc4ed4beb2c06aefeec35cb8",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/5d/5d5b87216e7ff90640690a7767e0e6e3de94acb4d06f8ef39f747a246b03e8a8"
+        },
+        "compositions/shop.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/32/320a21094185fa4e6f1de603c8dab0efe15cbdad57650f4975ecc77147ac49aa",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/ef/ef425bf04fe2e071dc7ba7bbbb69081ac8a1007eebfffe087e9358d5eb277074"
+        },
+        "compositions/terms.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/8d/8d273cd5bd2d60e1020157ebaa09bc7629ad32dc7cbeafa71460cdac4cfc7257",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/93/93be944e4e5b3925949e999046d4bc12773215e0b23f62d0231444ad8018d31a"
+        },
+        "index.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/1e/1eb66fba43398db0f7037c04128a8ac68e9f1fd86379d62f26bf59cf6d0f092f",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/dc/dc34b41984e794e372960d13fbfdca19168b9fea8f258296f414d40d584490a9"
+        }
+      }
+    },
+    "67db7c03-3106-4398-b935-0e5508ba1210": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443383629,
+      "endedAt": 1796443385634,
+      "files": {
+        "assets/market.css": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/3c/3ca8ef4ce727aac04e3b650006245127425d202d7ddb399ca4e84c383c734a5f",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/56/56397691c0ebcdcdd360fb1f3e215cc3eb8216596288e660798cfa3b51ed2893"
+        },
+        "BRIEF.md": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/3e/3e79a79dd82360efc46f7c44598254839768abcb830398a43c47b69f45b82acd",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/3c/3c69405e458728eb9703874a3b42b3f4f404d288623a707f399e20e7033789ba"
+        },
+        "index.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/dc/dc34b41984e794e372960d13fbfdca19168b9fea8f258296f414d40d584490a9",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/26/2601b93a386265f9b4f0d3967976ce310e7d5569ddd8cde5bf904d73ecd600a7"
+        },
+        "STORYBOARD.md": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/df/df38c8bbf467fee151df95a9b38b121118f02d5d754c3660a683be201cff3bf7",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/4c/4c86f999776463fc3ebdaa3475c9e5568cead945122041fbec19e78c876f1cbb"
+        }
+      }
+    },
+    "de41256c-21fc-46a6-9855-58c1e5d95214": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443479650,
+      "endedAt": 1796443481653,
+      "files": {
+        "compositions/shop.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/ef/ef425bf04fe2e071dc7ba7bbbb69081ac8a1007eebfffe087e9358d5eb277074",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/56/5699e1c4e738035c31e51abab179318f7cb7b08abdf25fc01864cee34aaf0812"
+        },
+        "STORYBOARD.md": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/4c/4c86f999776463fc3ebdaa3475c9e5568cead945122041fbec19e78c876f1cbb",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/04/04af274a5988e636b174eed15c259b7a096136d171cb10d72467e0fd8a2a3ac0"
+        }
+      }
+    },
+    "0b240ed2-b348-4f89-897c-9bab9ed4a54b": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443527532,
+      "endedAt": 1796443529536,
+      "files": {
+        "compositions/negotiate.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/0b/0b646f74d78df23827a3fce121ac8488ae26f8512a2f4698588cb24e498165e7",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/02/02ad385968c39e8067adb2a86fea893829bfd8d0d316e71663e1e5ac1cdcecfd"
+        },
+        "compositions/terms.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/93/93be944e4e5b3925949e999046d4bc12773215e0b23f62d0231444ad8018d31a",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/05/057386403b43d79a57d13ed2f7b8bac1f06c1efcb608c253ebda0392d81e51a6"
+        }
+      }
+    },
+    "550227d2-5751-4859-bf47-f97858b7b546": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443571955,
+      "endedAt": 1796443573957,
+      "files": {
+        "compositions/call.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/b1/b192ea0c22155b622a1cb88c9853a1f1c6b379fb8bbfa08a79f42a1a7dc47fd6",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/7f/7f6d81aa0da1c4b3d83fb0ee4a60b8d7062bc48e785213a383cb727bbbd57e9a"
+        },
+        "compositions/close.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/5d/5d5b87216e7ff90640690a7767e0e6e3de94acb4d06f8ef39f747a246b03e8a8",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/85/8579c5cf97ab09a276a13facb71a6494a262d64a66235c138d0920e5a71b3a1f"
+        }
+      }
+    },
+    "9f3bef9e-e5dd-48cf-bb31-54f5110260e3": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443585008,
+      "endedAt": 1796443587009,
+      "files": {
+        "assets/market.css": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/56/56397691c0ebcdcdd360fb1f3e215cc3eb8216596288e660798cfa3b51ed2893",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/d3/d32d0acf8c313642296f44365bdc11e4a78a8346ac55cb9603763c7ad26f590e"
+        },
+        "compositions/call.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/7f/7f6d81aa0da1c4b3d83fb0ee4a60b8d7062bc48e785213a383cb727bbbd57e9a",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/30/304d1cc5942edc2e84db964db05bc91df46c859545cfb966c4766a71ad4a8398"
+        }
+      }
+    },
+    "b7a74c57-b0d5-41ce-bc65-fe52c2546e73": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443639777,
+      "endedAt": 1796443641779,
+      "files": {
+        "compositions/negotiate.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/02/02ad385968c39e8067adb2a86fea893829bfd8d0d316e71663e1e5ac1cdcecfd",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/c6/c643052798ae7f4d223f5d947b2a7ead3158f299e64aa2e94b5231b293463903"
+        },
+        "compositions/terms.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/05/057386403b43d79a57d13ed2f7b8bac1f06c1efcb608c253ebda0392d81e51a6",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/4a/4a70a29b1f4253a65321d5567bb2a58fb06a5dceaa023ef557e226a765c4cd0c"
+        }
+      }
+    },
+    "a3328cfe-7568-4134-86e6-5d2c1c9aac30": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796443666377,
+      "endedAt": 1796443668379,
+      "files": {
+        "compositions/terms.html": {
+          "before": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/4a/4a70a29b1f4253a65321d5567bb2a58fb06a5dceaa023ef557e226a765c4cd0c",
+          "after": "/Users/jarod/.cache/hyperframes/history/36beae60-ff57-4eae-94ae-65d6776dbd40/blobs/8b/8b6f95a0cf9c11cbdf3dd0212972fc10cd85015284da64079e6f5b2d199f6f06"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+      "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467"
+    },
+    "revisions": {
+      "77e91b36-82ff-4179-97eb-4335e48dff9c": [
+        {
+          "id": "663dcb29-7f7b-4748-861a-bb225036cce7",
+          "scope": "project",
+          "report": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/checks/663dcb29-7f7b-4748-861a-bb225036cce7.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "at": [
+                0.15,
+                1.6,
+                3.05,
+                5.7,
+                7.05,
+                9.7,
+                11.05,
+                12.6,
+                15.5,
+                16.7,
+                18.8,
+                19.9
+              ],
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": true,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796440213237,
+          "contentHash": "f9c2ca941521e79a5d0ea143b99cbf6337285ef453567ccc5a7c01ad91e9764e",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "9f3bef9e-e5dd-48cf-bb31-54f5110260e3": [
+        {
+          "id": "109f1121-f438-4807-b6a0-c7f241ade8c3",
+          "scope": "project",
+          "report": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/checks/109f1121-f438-4807-b6a0-c7f241ade8c3.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "at": [
+                0.2,
+                0.55,
+                1.3,
+                2.85,
+                3.8,
+                4.4,
+                5.25,
+                6.4,
+                7.85,
+                8.35,
+                9.6,
+                10.7,
+                11.8,
+                12.15,
+                12.8,
+                14.5,
+                15.7,
+                16.45,
+                16.9,
+                17.45,
+                18.7,
+                19.9
+              ],
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": true,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796443600064,
+          "contentHash": "0972b0b0b891ac7ccd0b10141e621057fdd1b36eef77d3cc7caeeadcd9043e7d",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "b7a74c57-b0d5-41ce-bc65-fe52c2546e73": [
+        {
+          "id": "2612a547-87a2-476c-b8f9-35c6d6624e42",
+          "scope": "project",
+          "report": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/checks/2612a547-87a2-476c-b8f9-35c6d6624e42.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "at": [
+                0.2,
+                0.55,
+                1.3,
+                2.85,
+                3.8,
+                4.4,
+                5.25,
+                6.4,
+                7.85,
+                8.35,
+                9.6,
+                10.7,
+                11.8,
+                12.15,
+                12.8,
+                14.5,
+                15.7,
+                16.45,
+                16.9,
+                17.45,
+                18.7,
+                19.9
+              ],
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": true,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796443656845,
+          "contentHash": "e1887e6760526205b0976998d6cd861abdef4482cba286826cffb74a08f1222f",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "a3328cfe-7568-4134-86e6-5d2c1c9aac30": [
+        {
+          "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467",
+          "scope": "project",
+          "report": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/checks/03d003cc-03a7-4b0b-8cd2-fb22460e4467.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "at": [
+                0.52,
+                1.3,
+                2.85,
+                3.8,
+                5.25,
+                6.4,
+                7.85,
+                9.6,
+                10.9,
+                11.8,
+                12.8,
+                15.8,
+                16.45,
+                16.85,
+                18.65,
+                19.9
+              ],
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": true,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796443675134,
+          "contentHash": "f87aaa912601496f01071ca75a6f0efd99bfd7c93d9c53377599463cbd9817d5",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "48b5ddac-601e-48a3-8a4f-81632654a030",
+        "scope": "project",
+        "report": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/checks/48b5ddac-601e-48a3-8a4f-81632654a030.json",
+        "metadata": {
+          "ok": true,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "at": [
+              0.5,
+              1.6,
+              3.5,
+              5.7,
+              7.5,
+              9.7,
+              11.5,
+              12.6,
+              15.5,
+              16.7,
+              18.8,
+              19.9
+            ],
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": true,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1796440164200,
+        "contentHash": "9b294383886a141bf3dd32e82792b7adfb00de39293a6df9ddba89af1eb189de",
+        "revision": null,
+        "inputFingerprint": "1a0c5716dd5cf5f6227848d8e9def22f797c868d050b9db339fa5f4beb2e6dc7",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": {
+      "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+      "id": "359ab4a7-b00c-4827-9d68-82b79f81e4cd-1"
+    },
+    "revisions": {
+      "77e91b36-82ff-4179-97eb-4335e48dff9c": [
+        {
+          "id": "663dcb29-7f7b-4748-861a-bb225036cce7-0",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/faed1e70-6e10-4359-b016-f94b529bc23d/frame-00-at-0.1s.png",
+          "time": 0.15,
+          "metadata": {
+            "checkId": "663dcb29-7f7b-4748-861a-bb225036cce7",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796440213237,
+          "contentHash": "f909622182983ab494454b52e66f2a7918f8c032119a9f1fd3cdb1505fef4cab",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "663dcb29-7f7b-4748-861a-bb225036cce7-1",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/faed1e70-6e10-4359-b016-f94b529bc23d/frame-01-at-3.0s.png",
+          "time": 3.05,
+          "metadata": {
+            "checkId": "663dcb29-7f7b-4748-861a-bb225036cce7",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796440213237,
+          "contentHash": "ec83b2323eb89b25ca985fff9626d1e44b7b697cc44e924a5b1a13e8c383db96",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "663dcb29-7f7b-4748-861a-bb225036cce7-2",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/faed1e70-6e10-4359-b016-f94b529bc23d/frame-02-at-9.7s.png",
+          "time": 9.7,
+          "metadata": {
+            "checkId": "663dcb29-7f7b-4748-861a-bb225036cce7",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796440213237,
+          "contentHash": "58d8e224cd61954a36bb7c73e3f61d60d1dfca0d181657a469d78402afc1a545",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "663dcb29-7f7b-4748-861a-bb225036cce7-3",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/faed1e70-6e10-4359-b016-f94b529bc23d/frame-03-at-15.5s.png",
+          "time": 15.5,
+          "metadata": {
+            "checkId": "663dcb29-7f7b-4748-861a-bb225036cce7",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796440213237,
+          "contentHash": "d3afc64ad8b31c2279914621cabbc931efe6a79654d74f5b891e1ca93d37a7c7",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "663dcb29-7f7b-4748-861a-bb225036cce7-4",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/faed1e70-6e10-4359-b016-f94b529bc23d/frame-04-at-19.9s.png",
+          "time": 19.9,
+          "metadata": {
+            "checkId": "663dcb29-7f7b-4748-861a-bb225036cce7",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796440213237,
+          "contentHash": "1dc9fb096ee2786aa4ca22c006ed6ad3e04e61b093d7119355db9d075c33d3f2",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-0",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-00-at-1.6s.png",
+          "time": 1.6,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "bdf9abe02d254779b0383aedccc8925384ae4b7a60d246021c23ab1274c852c7",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-1",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-01-at-5.7s.png",
+          "time": 5.7,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "e7f67798ac6ba8ef3aa73137b7cb783584b7d1fee3e924c7c723856e36de1f4c",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-2",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-02-at-9.7s.png",
+          "time": 9.7,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "cbe235de35f59f9a81c31cc384192e7201236dd931fa725155c4f330856d12c1",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-3",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-03-at-15.5s.png",
+          "time": 15.5,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "cac54088d8049a743c4dcb688de160874955d057e375d930f4e18926347e57c0",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-4",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-04-at-16.8s.png",
+          "time": 16.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "ec3e6ebd37f44396e93f53ac9e24a88dfd88726e7422adce16ccae5291a07577",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-5",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-05-at-19s.png",
+          "time": 19,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "1dc9fb096ee2786aa4ca22c006ed6ad3e04e61b093d7119355db9d075c33d3f2",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "8d1f407b-7d5d-4a3e-ab28-a072e2af6cd4-6",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/0c08c925-765a-4d5e-bc26-e004ea397ec8/frame-06-at-19.75s.png",
+          "time": 19.75,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796440222647,
+          "contentHash": "1dc9fb096ee2786aa4ca22c006ed6ad3e04e61b093d7119355db9d075c33d3f2",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-0",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-01-at-0.3s.png",
+          "time": 0.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "shop-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "3372c1d3672db683856929a369b1933257e7576b6fcdcf44e989d5385ed0f1c6",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-1",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-02-at-1.5s.png",
+          "time": 1.5,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "shop-scene mid"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "1315689eee6c2d9753d188f5e783e3d88fe70004224c5ad4309d1ea7ccabac13",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-2",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-03-at-3.3s.png",
+          "time": 3.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "terms-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "2527c227f72da75dc30299ed5ab43c1e8bfc8c79fe89c525426741eeede8c47e",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-3",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-04-at-5s.png",
+          "time": 5,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "terms-scene mid"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "e7f67798ac6ba8ef3aa73137b7cb783584b7d1fee3e924c7c723856e36de1f4c",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-4",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-05-at-7.3s.png",
+          "time": 7.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "negotiate-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "8f2f2b627e563b79454b5481c59ec8847b34f9b0bb3c13ff34f3536cd0ac6c9c",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-5",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-06-at-9s.png",
+          "time": 9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "negotiate-scene mid"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "8f025b5744d475a03d78d132374680b25ea4da0e94febf79225faa3221d25393",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-6",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-07-at-11.3s.png",
+          "time": 11.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "call-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "f2b453053a06d2c45cb3d37366fbe61452d2cb1d0fb95de38516a2cd6872eb57",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-7",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-08-at-13.5s.png",
+          "time": 13.5,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "call-scene mid"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "cbce7c496e3f398bd236846df0557b873f2af68c9b8c29b1099d5739937f59bd",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-8",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-09-at-16.3s.png",
+          "time": 16.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "close-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "d1dd617c41b4b53b1169669efd805b0ce13c8d0cd2a20f92f7b93b10b1277452",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-9",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/beat-10-at-18s.png",
+          "time": 18,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "beat",
+              "label": "close-scene mid"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667706,
+          "contentHash": "903851cd04f18e286dcfd365c6142eb6a7947740c8152cd8c74ef3ceff7f905b",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-10",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-01-1-at-2.8s.png",
+          "time": 2.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut -0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "cdeb7229be84888ec7f31a7e67717bd55a670c9d10deea434c0150464ae18253",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-11",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-01-2-at-2.9s.png",
+          "time": 2.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "-0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "cdeb7229be84888ec7f31a7e67717bd55a670c9d10deea434c0150464ae18253",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-12",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-01-3-at-3s.png",
+          "time": 3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut shop-scene -> terms-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "ec83b2323eb89b25ca985fff9626d1e44b7b697cc44e924a5b1a13e8c383db96",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-13",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-01-4-at-3.1s.png",
+          "time": 3.1,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "c6c72577b662eef78a4cb714b83c963678d3b87a2108baf54756774549d1aad8",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-14",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-01-5-at-3.2s.png",
+          "time": 3.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "d60da9586256f50c75adc895328efbcb48520657f11e6ad3a7c83c28bcb01921",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-15",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-02-1-at-6.8s.png",
+          "time": 6.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut -0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "e7f67798ac6ba8ef3aa73137b7cb783584b7d1fee3e924c7c723856e36de1f4c",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-16",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-02-2-at-6.9s.png",
+          "time": 6.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "-0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "e7f67798ac6ba8ef3aa73137b7cb783584b7d1fee3e924c7c723856e36de1f4c",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-17",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-02-3-at-7s.png",
+          "time": 7,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut terms-scene -> negotiate-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "88759891473adca0fcb1e07850570e91d19bf0c0fd55000ea9bb83e5989313b2",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-18",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-02-4-at-7.1s.png",
+          "time": 7.1,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "88759891473adca0fcb1e07850570e91d19bf0c0fd55000ea9bb83e5989313b2",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-19",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-02-5-at-7.2s.png",
+          "time": 7.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "a9407a0e9f9fbce509d0985c7aa546615e020f4e154415dafe79df6726a5aaa0",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-20",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-03-1-at-10.8s.png",
+          "time": 10.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut -0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "b0d0ba7c73c44af7dab854c2ccb66cbfeee6ea239a5a633a7514a493720f0d43",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-21",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-03-2-at-10.9s.png",
+          "time": 10.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "-0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "b0d0ba7c73c44af7dab854c2ccb66cbfeee6ea239a5a633a7514a493720f0d43",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-22",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-03-3-at-11s.png",
+          "time": 11,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut negotiate-scene -> call-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "7413d26f7c0f8ab47eaa871667809b6a867bef1c945ad5cb6275e044ce8f3be4",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-23",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-03-4-at-11.1s.png",
+          "time": 11.1,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "fd9a80cf523eae178c0084169f3e85ef670c75333d8d71f08a63d43fed6fb1e0",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-24",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-03-5-at-11.2s.png",
+          "time": 11.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667707,
+          "contentHash": "2aa1386537045df78f793511c42f5df67570b2e72b0345bcd2537910b0cff2c9",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-25",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-04-1-at-15.8s.png",
+          "time": 15.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut -0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667708,
+          "contentHash": "311d6bd71418c3f720ffa08a825827eefb467d9af31171e3a1cb3ba951982d7b",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-26",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-04-2-at-15.9s.png",
+          "time": 15.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "-0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667708,
+          "contentHash": "311d6bd71418c3f720ffa08a825827eefb467d9af31171e3a1cb3ba951982d7b",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-27",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-04-3-at-16s.png",
+          "time": 16,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "cut call-scene -> close-scene"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667708,
+          "contentHash": "8fe8feb97526ad17fdbcb1cde47929049b6dbb451694512624c8d89bba057f77",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-28",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-04-4-at-16.1s.png",
+          "time": 16.1,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.1"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667708,
+          "contentHash": "8fe8feb97526ad17fdbcb1cde47929049b6dbb451694512624c8d89bba057f77",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "816b4946-2fb3-4fa2-afa9-5e614046d0d3-29",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8dff64e7-8c28-4a41-8605-a6b4e3be9eec/seam-04-5-at-16.2s.png",
+          "time": 16.2,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "review": {
+              "role": "seam",
+              "label": "+0.2"
+            },
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796442667708,
+          "contentHash": "1fba7d5d20cb839b5ff986f14e743fbebcc02893f2cee725e1c8472d798c8313",
+          "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c",
+          "inputFingerprint": "5a90554fe3c2ddbc012ca0564c5401a64efa7400b1475b24d50310603b8dc72e",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "9f3bef9e-e5dd-48cf-bb31-54f5110260e3": [
+        {
+          "id": "109f1121-f438-4807-b6a0-c7f241ade8c3-0",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/fc63c478-0b46-483a-aaea-8d98403289f7/frame-00-at-0.2s.png",
+          "time": 0.2,
+          "metadata": {
+            "checkId": "109f1121-f438-4807-b6a0-c7f241ade8c3",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443600064,
+          "contentHash": "07a1808b2238aaf438cdffb5bb31e2f875f7b69e4505f3203bc886586d29b4a1",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "109f1121-f438-4807-b6a0-c7f241ade8c3-1",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/fc63c478-0b46-483a-aaea-8d98403289f7/frame-01-at-4.4s.png",
+          "time": 4.4,
+          "metadata": {
+            "checkId": "109f1121-f438-4807-b6a0-c7f241ade8c3",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443600064,
+          "contentHash": "25201471c9baa14e5e1681c13bc2abed7032aafb4e9113b785cb38b57cd7c3b5",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "109f1121-f438-4807-b6a0-c7f241ade8c3-2",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/fc63c478-0b46-483a-aaea-8d98403289f7/frame-02-at-9.6s.png",
+          "time": 9.6,
+          "metadata": {
+            "checkId": "109f1121-f438-4807-b6a0-c7f241ade8c3",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443600064,
+          "contentHash": "53eb808c7b7b6fdb9ff6c963712edb0ed412ff2fcc81d3282d5450123882d607",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "109f1121-f438-4807-b6a0-c7f241ade8c3-3",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/fc63c478-0b46-483a-aaea-8d98403289f7/frame-03-at-14.5s.png",
+          "time": 14.5,
+          "metadata": {
+            "checkId": "109f1121-f438-4807-b6a0-c7f241ade8c3",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443600064,
+          "contentHash": "e3832ba06a67e088df36d3eb4897324d4663d0e322dd8e8347e0a566434e00d7",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "109f1121-f438-4807-b6a0-c7f241ade8c3-4",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/fc63c478-0b46-483a-aaea-8d98403289f7/frame-04-at-19.9s.png",
+          "time": 19.9,
+          "metadata": {
+            "checkId": "109f1121-f438-4807-b6a0-c7f241ade8c3",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443600064,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-0",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-00-at-0.52s.png",
+          "time": 0.52,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "4f42705984faa2237d156b1a20e6325f396516151fbd1bd6e6bee778696f5c44",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-1",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-01-at-1.3s.png",
+          "time": 1.3,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "f1f2719e8773474b745dad35e66314d3dc0d5b7bf0d9e14010ac7570db13852c",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-2",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-02-at-2.85s.png",
+          "time": 2.85,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "d8980d83496fd7114793e15283e07587c472bba95e3d090c9d891c0dadee3421",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-3",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-03-at-3.8s.png",
+          "time": 3.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "77b24dcaba1f0786f0d954ec1bf41728690224ed8370c15bfa97a734b29c4212",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-4",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-04-at-5.25s.png",
+          "time": 5.25,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "b847f6d2753758e64bb364eef5cc44669eb78476711d7f0fd4fae41ab976115c",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-5",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-05-at-6.4s.png",
+          "time": 6.4,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "3e4e46fffee1f4750dca4da8ce8bb9d1f25bc60cee3f3132cd4af2f7c918361c",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-6",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-06-at-9.6s.png",
+          "time": 9.6,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609864,
+          "contentHash": "53eb808c7b7b6fdb9ff6c963712edb0ed412ff2fcc81d3282d5450123882d607",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-7",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-07-at-10.9s.png",
+          "time": 10.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "20fb17bbd75d38ae79ce4121f0a86326725be8b0a4ecabaf0e64c5b24b477e15",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-8",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-08-at-11.8s.png",
+          "time": 11.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "1fcddf6c45bc9e523eaa421e96acdc43853a227a4fda2d1f2994404a411c48be",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-9",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-09-at-12.8s.png",
+          "time": 12.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "8c9d1a45e650f46c6f1e0a9ae579f5547b650f7bb446f703ffed67163373d454",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-10",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-10-at-15.8s.png",
+          "time": 15.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "ef8ceb5bc54305d45cc041d6eb3d653305d390a432ada1ba11ed2c6ff0fdb93e",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-11",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-11-at-16.45s.png",
+          "time": 16.45,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "a2be83d7fd4967a0ce543d6a4d0ff634698466c546b61107abb0f15a6d709208",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-12",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-12-at-16.85s.png",
+          "time": 16.85,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "60b4d62f79dec775f91abde9cb6489d385aac76c33e219228b94db0ad12dd70f",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-13",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-13-at-18.65s.png",
+          "time": 18.65,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "d0057a94-08af-4f5d-bb7e-290eeb7329bf-14",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/1591113f-97cb-4342-929b-28599b1b638c/frame-14-at-19.75s.png",
+          "time": 19.75,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443609865,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "9f3bef9e-e5dd-48cf-bb31-54f5110260e3",
+          "inputFingerprint": "e7098add6986c006351693536f4f795358fc3b75811aa5e8674fb429cade2f52",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "b7a74c57-b0d5-41ce-bc65-fe52c2546e73": [
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-0",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-00-at-0.52s.png",
+          "time": 0.52,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654814,
+          "contentHash": "4f42705984faa2237d156b1a20e6325f396516151fbd1bd6e6bee778696f5c44",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-1",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-01-at-2.85s.png",
+          "time": 2.85,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654815,
+          "contentHash": "d8980d83496fd7114793e15283e07587c472bba95e3d090c9d891c0dadee3421",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-2",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-02-at-5.25s.png",
+          "time": 5.25,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654815,
+          "contentHash": "c988086cdbd3cfe947d355a87442d925034ff18a03c0d075ab9ae2c708a23906",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-3",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-03-at-6.4s.png",
+          "time": 6.4,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654815,
+          "contentHash": "5dafed04bbd1ba2a6c05fe6570b0613d005e37d89550f793b70728c81d1ddcaa",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-4",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-04-at-9.6s.png",
+          "time": 9.6,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654815,
+          "contentHash": "53eb808c7b7b6fdb9ff6c963712edb0ed412ff2fcc81d3282d5450123882d607",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-5",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-05-at-10.9s.png",
+          "time": 10.9,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654815,
+          "contentHash": "20fb17bbd75d38ae79ce4121f0a86326725be8b0a4ecabaf0e64c5b24b477e15",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-6",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-06-at-11.8s.png",
+          "time": 11.8,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654815,
+          "contentHash": "069a439581bf9654f5fbc10c926344608de34a24a4f998d1aa44c3a5419704be",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-7",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-07-at-16.45s.png",
+          "time": 16.45,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654816,
+          "contentHash": "ff231292805911fd9d06401337fe96738e22a90effd04fac52a2f70ca78ecccf",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-8",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-08-at-18.65s.png",
+          "time": 18.65,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654816,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "7e0b8fdc-af20-46bb-954d-a8e549abfdba-9",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/73092e91-b792-4d65-a3d0-b507dea469ec/frame-09-at-19.75s.png",
+          "time": 19.75,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443654816,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "2612a547-87a2-476c-b8f9-35c6d6624e42-0",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-00-at-0.2s.png",
+          "time": 0.2,
+          "metadata": {
+            "checkId": "2612a547-87a2-476c-b8f9-35c6d6624e42",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443656845,
+          "contentHash": "07a1808b2238aaf438cdffb5bb31e2f875f7b69e4505f3203bc886586d29b4a1",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "2612a547-87a2-476c-b8f9-35c6d6624e42-1",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-01-at-4.4s.png",
+          "time": 4.4,
+          "metadata": {
+            "checkId": "2612a547-87a2-476c-b8f9-35c6d6624e42",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443656845,
+          "contentHash": "02e1adfc17ce46684fa516d0fede04eda96d1e45d960ca2de3dd83aaafdfad71",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "2612a547-87a2-476c-b8f9-35c6d6624e42-2",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-02-at-9.6s.png",
+          "time": 9.6,
+          "metadata": {
+            "checkId": "2612a547-87a2-476c-b8f9-35c6d6624e42",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443656845,
+          "contentHash": "53eb808c7b7b6fdb9ff6c963712edb0ed412ff2fcc81d3282d5450123882d607",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "2612a547-87a2-476c-b8f9-35c6d6624e42-3",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-03-at-14.5s.png",
+          "time": 14.5,
+          "metadata": {
+            "checkId": "2612a547-87a2-476c-b8f9-35c6d6624e42",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443656846,
+          "contentHash": "e3832ba06a67e088df36d3eb4897324d4663d0e322dd8e8347e0a566434e00d7",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "2612a547-87a2-476c-b8f9-35c6d6624e42-4",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-04-at-19.9s.png",
+          "time": 19.9,
+          "metadata": {
+            "checkId": "2612a547-87a2-476c-b8f9-35c6d6624e42",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443656846,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "b7a74c57-b0d5-41ce-bc65-fe52c2546e73",
+          "inputFingerprint": "4cf564eacaa608542343830abbe131571285522a680c914905b64b87162edf93",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ],
+      "a3328cfe-7568-4134-86e6-5d2c1c9aac30": [
+        {
+          "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467-0",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/e8e6ba0d-8666-4614-8e45-2de15025722c/frame-00-at-0.5s.png",
+          "time": 0.52,
+          "metadata": {
+            "checkId": "03d003cc-03a7-4b0b-8cd2-fb22460e4467",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443675134,
+          "contentHash": "4f42705984faa2237d156b1a20e6325f396516151fbd1bd6e6bee778696f5c44",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467-1",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/e8e6ba0d-8666-4614-8e45-2de15025722c/frame-01-at-3.8s.png",
+          "time": 3.8,
+          "metadata": {
+            "checkId": "03d003cc-03a7-4b0b-8cd2-fb22460e4467",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443675134,
+          "contentHash": "6728a3d28f6a33384e29a7f3a46b46a6f1051431d8956bb0aa7d520500b4edac",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467-2",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/e8e6ba0d-8666-4614-8e45-2de15025722c/frame-02-at-9.6s.png",
+          "time": 9.6,
+          "metadata": {
+            "checkId": "03d003cc-03a7-4b0b-8cd2-fb22460e4467",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443675134,
+          "contentHash": "53eb808c7b7b6fdb9ff6c963712edb0ed412ff2fcc81d3282d5450123882d607",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467-3",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/e8e6ba0d-8666-4614-8e45-2de15025722c/frame-03-at-15.8s.png",
+          "time": 15.8,
+          "metadata": {
+            "checkId": "03d003cc-03a7-4b0b-8cd2-fb22460e4467",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443675134,
+          "contentHash": "ef8ceb5bc54305d45cc041d6eb3d653305d390a432ada1ba11ed2c6ff0fdb93e",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "id": "03d003cc-03a7-4b0b-8cd2-fb22460e4467-4",
+          "scope": "full",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/e8e6ba0d-8666-4614-8e45-2de15025722c/frame-04-at-19.9s.png",
+          "time": 19.9,
+          "metadata": {
+            "checkId": "03d003cc-03a7-4b0b-8cd2-fb22460e4467",
+            "width": 1920,
+            "height": 1080
+          },
+          "createdAt": 1796443675135,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "359ab4a7-b00c-4827-9d68-82b79f81e4cd-0",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/26ec30c0-2d6d-4304-8979-7922a58e5edb/frame-00-at-6.4s.png",
+          "time": 6.4,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443684787,
+          "contentHash": "99a1ee9479b9d8d8fe8fde118f6c27998fc2f171024e7ec3a6a1c02a5ecc6191",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        },
+        {
+          "scope": "full",
+          "id": "359ab4a7-b00c-4827-9d68-82b79f81e4cd-1",
+          "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/26ec30c0-2d6d-4304-8979-7922a58e5edb/frame-01-at-19.75s.png",
+          "time": 19.75,
+          "metadata": {
+            "width": 1920,
+            "height": 1080,
+            "zoomScale": 1,
+            "browserGpuMode": "auto",
+            "warnings": [],
+            "partial": false
+          },
+          "createdAt": 1796443684787,
+          "contentHash": "8b9a52843bec50a2f58491dcf20edd10f7174069a2ace7dbbbc696c127821327",
+          "revision": "a3328cfe-7568-4134-86e6-5d2c1c9aac30",
+          "inputFingerprint": "154653da17c972f163bdbc524dc0c937f41798bcacf98b86f8825bd5162ceaa4",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "48b5ddac-601e-48a3-8a4f-81632654a030-0",
+        "scope": "full",
+        "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-00-at-0.5s.png",
+        "time": 0.5,
+        "metadata": {
+          "checkId": "48b5ddac-601e-48a3-8a4f-81632654a030",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1796440164200,
+        "contentHash": "d8c725c7f627f072863e2f5df3bd0d1224cefb3522c3dd789e62bcee18f076f0",
+        "revision": null,
+        "inputFingerprint": "1a0c5716dd5cf5f6227848d8e9def22f797c868d050b9db339fa5f4beb2e6dc7",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "48b5ddac-601e-48a3-8a4f-81632654a030-1",
+        "scope": "full",
+        "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-01-at-3.5s.png",
+        "time": 3.5,
+        "metadata": {
+          "checkId": "48b5ddac-601e-48a3-8a4f-81632654a030",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1796440164200,
+        "contentHash": "87056a6feafff79a1342445996101a787a02f457b8cc99344faf901632290c9b",
+        "revision": null,
+        "inputFingerprint": "1a0c5716dd5cf5f6227848d8e9def22f797c868d050b9db339fa5f4beb2e6dc7",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "48b5ddac-601e-48a3-8a4f-81632654a030-2",
+        "scope": "full",
+        "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-02-at-9.7s.png",
+        "time": 9.7,
+        "metadata": {
+          "checkId": "48b5ddac-601e-48a3-8a4f-81632654a030",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1796440164200,
+        "contentHash": "dadc7f71978d7f18416881f4bbc2261d06ddabe24c0edf2ff459e05fb4c5009b",
+        "revision": null,
+        "inputFingerprint": "1a0c5716dd5cf5f6227848d8e9def22f797c868d050b9db339fa5f4beb2e6dc7",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "48b5ddac-601e-48a3-8a4f-81632654a030-3",
+        "scope": "full",
+        "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-03-at-15.5s.png",
+        "time": 15.5,
+        "metadata": {
+          "checkId": "48b5ddac-601e-48a3-8a4f-81632654a030",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1796440164200,
+        "contentHash": "68e954f7ee49bb780acf54709fcb5a8d43516c1eb7766b06d1055fca28b044b7",
+        "revision": null,
+        "inputFingerprint": "1a0c5716dd5cf5f6227848d8e9def22f797c868d050b9db339fa5f4beb2e6dc7",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      },
+      {
+        "id": "48b5ddac-601e-48a3-8a4f-81632654a030-4",
+        "scope": "full",
+        "image": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/.hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-04-at-19.9s.png",
+        "time": 19.9,
+        "metadata": {
+          "checkId": "48b5ddac-601e-48a3-8a4f-81632654a030",
+          "width": 1920,
+          "height": 1080
+        },
+        "createdAt": 1796440164200,
+        "contentHash": "d6d69d9232284172478ec45e74c9a57e4c6da28fa8af8264287a6cceafaf5c42",
+        "revision": null,
+        "inputFingerprint": "1a0c5716dd5cf5f6227848d8e9def22f797c868d050b9db339fa5f4beb2e6dc7",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "renders": {
+    "latest": {
+      "id": "ccdc953f-8595-4084-a0cb-b851eb749b05",
+      "completedAt": 1796442665489,
+      "output": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/renders/agent-marketplace-promo.mp4",
+      "status": "completed",
+      "revision": "77e91b36-82ff-4179-97eb-4335e48dff9c"
+    },
+    "retainedRevisions": [
+      "77e91b36-82ff-4179-97eb-4335e48dff9c"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}
