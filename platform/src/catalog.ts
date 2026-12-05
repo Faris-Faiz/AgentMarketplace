@@ -122,6 +122,17 @@ export function registerCatalog(app: App, dispatchBuyer?: string) {
     return paginate(rows.map(decodeAttributes), limit)
   })
 
+  // The seller's own inventory in every status, including the private floor price and attributes.
+  app.get('/v1/my/listings', {
+    schema: { querystring: page, response: { 200: withPage(privateListing) } },
+  }, async request => {
+    const sellerId = human(actor(request), 'seller')
+    const { cursor, limit } = request.query
+    const { rows } = await db.query<Stored<z.infer<typeof privateListing>>>(`SELECT ${privateColumns} FROM listings
+      WHERE seller_id = $1 AND ($2 IS NULL OR id > $2) ORDER BY id LIMIT $3`, [sellerId, cursor, limit + 1])
+    return paginate(rows.map(decodeAttributes), limit)
+  })
+
   app.get('/v1/listings/:listingId', {
     schema: { params: listingParams, response: { 200: visibleListing } },
   }, async request => {
@@ -184,6 +195,36 @@ export function registerCatalog(app: App, dispatchBuyer?: string) {
           asking_minor = $7, floor_minor = $8, revision = revision + 1 WHERE id = $1 RETURNING ${privateColumns}`,
       [old.id, next.title, next.description, next.category, next.location, JSON.stringify(next.attributes), next.askingMinor, next.floorMinor])
       return decodeAttributes(row)
+    })
+  })
+
+  // Stock bookkeeping is not part of any offer's terms, so it must not bump the revision
+  // (a revision change would invalidate a buyer's pending approval).
+  app.put('/v1/listings/:listingId/inventory', {
+    schema: {
+      params: listingParams,
+      body: z.strictObject({
+        stock: z.int().nonnegative().max(1_000_000).optional(),
+        reorderLevel: z.int().nonnegative().max(1_000_000).optional(),
+        sku: shortText.optional(),
+      }),
+      response: { 200: privateListing },
+    },
+  }, async request => {
+    const sellerId = human(actor(request), 'seller')
+    const { stock, reorderLevel, sku } = request.body
+    return tx(async client => {
+      const { rows: [stored], rowCount } = await client.query<Stored<z.infer<typeof privateListing>>>(`SELECT ${privateColumns}
+        FROM listings WHERE id = $1 AND seller_id = $2`, [request.params.listingId, sellerId])
+      requireOwner(rowCount, 'LISTING_NOT_FOUND', 'Listing not found.')
+      const old = decodeAttributes(stored)
+      if (old.status !== 'draft' && old.status !== 'published') {
+        fail(409, 'LISTING_CONFLICT', 'Sold and archived listings cannot be restocked.')
+      }
+      const merged = { ...old.attributes, ...(stock !== undefined && { stock }),
+        ...(reorderLevel !== undefined && { reorderLevel }), ...(sku !== undefined && { sku }) }
+      await client.query('UPDATE listings SET attributes = $2 WHERE id = $1', [old.id, JSON.stringify(merged)])
+      return { ...old, attributes: merged }
     })
   })
 
