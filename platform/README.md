@@ -2,7 +2,7 @@
 
 The local first transaction runs from a published listing through a buyer request, negotiation, in-app approval, booked meetup, seller inbox and ICS download.
 
-Building a buyer or seller worker? Start with the [harness integration guide](HARNESS.md) for role permissions, peer handoffs, offer revisions and retry behavior.
+Run the buyer and seller together with the local integration test. The harness guide includes its setup, peer handoffs, role permissions and retry behavior. [Harness integration guide](HARNESS.md)
 
 The [specification coverage review](SPEC-COVERAGE.md) maps the implemented flows and remaining work to the hackathon acceptance criteria.
 
@@ -98,4 +98,4 @@ curl -fsS "$base/notifications" -H "Authorization: $seller"
 curl -fsS "$base/meetups/$meetup_id/calendar.ics" -H "Authorization: $buyer"
 ```
 
-This demo uses pre-provisioned credentials, an in-app decision, a local calendar outbox and ICS. The media, Twilio, Google Calendar provider and A2A transport integrations belong to later slices.
+This demo uses pre-provisioned credentials, an in-app decision, a local calendar outbox and ICS. The buyer and platform-backed seller exchange A2A messages in the harness integration test. Platform event dispatch, media, live voice approval and calendar-provider sync remain separate work.

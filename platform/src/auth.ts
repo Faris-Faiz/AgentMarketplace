@@ -4,7 +4,7 @@ import type { Actor } from './shared.ts'
 
 export const demoAgentScopes = {
   buyer: ['listings:read', 'buyer-requests:read', 'negotiations:read', 'negotiations:write', 'approvals:read', 'deals:read', 'meetups:read'],
-  seller: ['listings:read', 'negotiations:read', 'negotiations:write', 'deals:read', 'meetups:read', 'meetup-options:write'],
+  seller: ['listings:read', 'negotiations:read', 'negotiations:write', 'deals:read', 'meetups:read', 'meetup-options:write', 'meetup-slots:read'],
 }
 
 export async function authenticate(request: FastifyRequest) {
@@ -30,7 +30,9 @@ export async function authenticate(request: FastifyRequest) {
 
   if (kind === 'agent') {
     const read = request.method === 'GET' || request.method === 'HEAD'
-    const group = read || !route.endsWith('/meetup-options') ? route.split('/')[2] : 'meetup-options'
+    let group = route.split('/')[2]
+    if (read && route.endsWith('/meetup-slots')) group = 'meetup-slots'
+    if (!read && route.endsWith('/meetup-options')) group = 'meetup-options'
     const scope = `${group}:${read ? 'read' : 'write'}`
     const scopes: unknown = JSON.parse(credential.scopes)
     if (!Array.isArray(scopes) || !scopes.includes(scope)) {

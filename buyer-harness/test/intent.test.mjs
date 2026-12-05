@@ -7,8 +7,8 @@ const buyerRequest = {
   currency: "MYR", location: "Kuala Lumpur", attributes: { folding: true },
 };
 const item = {
-  id: "chair", sellerAgentId: "seller", status: "published", title: "Folding chair",
-  location: "Kuala Lumpur", askingPriceMinor: 14000, currency: "MYR", attributes: { folding: true },
+  id: "chair", revision: 1, sellerAgentId: "seller", status: "published", title: "Folding chair",
+  location: "Kuala Lumpur", askingMinor: 14000, currency: "MYR", attributes: { folding: true },
 };
 const firm = {
   id: "firm", negotiationId: "neg", revision: 2, amountMinor: 13000, currency: "MYR",
@@ -46,7 +46,7 @@ async function run(t, { judge = () => ({ result: "safe" }), offer = firm, extra 
   });
   const platform = {
     async get(path) {
-      if (path.endsWith("/matches")) return { items: items.map(({ id }) => ({ listingId: id })) };
+      if (path.endsWith("/matches")) return { items: items.map(({ id }) => ({ id })) };
       if (path.startsWith("/listings/")) return items.find(({ id }) => path === "/listings/" + id);
       if (path.endsWith("/offers")) return { items: [offer] };
       assert.equal(path, "/buyer-requests/request");
@@ -90,7 +90,7 @@ test("requires intent verification and pins approval to the authoritative offer"
   } });
   assert.ok(confirmed);
   assert.equal(result.status, "approval_requested");
-  assert.deepEqual(approvals, [{ offerId: "firm", revision: 2, expectedBuyerRequestRevision: 1 }]);
+  assert.deepEqual(approvals, [{ offerId: "firm", offerRevision: 2, expectedBuyerRequestRevision: 1 }]);
 });
 
 test("excludes other listings from the same seller when a listing is flagged", async t => {

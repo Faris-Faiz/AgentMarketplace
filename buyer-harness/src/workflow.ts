@@ -7,16 +7,16 @@ import { type Steps, type Store } from "./store.js";
 import { HttpError, type Peer, type PeerCursor, type Platform, SellerProtocolError, send } from "./transport.js";
 
 type Request = z.infer<typeof c.buyerRequest>;
-type Listing = z.infer<typeof c.listing>;
+type Listing = z.infer<typeof c.listing> & { sellerAgentId: string };
 type Offer = z.infer<typeof c.offer>;
 const live = (expiry: string) => Date.parse(expiry) > Date.now();
 const compatible = (item: Listing, request: Request) =>
   item.status === "published" && item.currency === request.currency &&
-  (!request.location || item.location.trim().toLowerCase() === request.location.trim().toLowerCase()) &&
+  (!request.location || item.location?.trim().toLowerCase() === request.location.trim().toLowerCase()) &&
   Object.entries(request.attributes).every(([field, value]) =>
     !Object.hasOwn(item.attributes, field) || item.attributes[field] === value);
 const output = z.object({ rankedListingIds: z.array(z.string()) });
-const historyPage = z.object({ items: z.array(c.offer), nextCursor: z.string().nullish() });
+const historyPage = z.object({ items: z.array(c.offer), nextCursor: c.revision.nullable() });
 
 function sellerData<S extends z.ZodType>(schema: S, data: unknown): z.output<S> {
   const parsed = schema.safeParse(data);
@@ -74,11 +74,13 @@ export class Workflow {
 
   private async shortlist(request: Request, steps: Steps): Promise<Listing[]> {
     const { items } = await this.platform.get("/buyer-requests/" + request.id + "/matches", c.matches);
-    const ids = [...new Set(items.map(item => item.listingId))].slice(0, 10);
+    const ids = [...new Set(items.map(item => item.id))].slice(0, 10);
     const listings = (await Promise.all(ids.map(async id => {
       try {
         const item = await this.platform.get("/listings/" + id, c.listing);
-        return item.id === id && compatible(item, request) && this.peers.has(item.sellerAgentId) ? item : null;
+        if (item.id !== id || !item.sellerAgentId || !this.peers.has(item.sellerAgentId)) return null;
+        const candidate = { ...item, sellerAgentId: item.sellerAgentId };
+        return compatible(candidate, request) ? candidate : null;
       } catch (error) {
         if (error instanceof HttpError && [404, 410].includes(error.status)) return null;
         throw error;
@@ -137,7 +139,7 @@ export class Workflow {
       return active(current) ? current : null;
     });
     if (!request) return { status: "superseded" };
-    const shortlist = await steps.run("shortlist", () => this.shortlist(request, steps));
+    const shortlist = await steps.run("shortlist/platform-v1", () => this.shortlist(request, steps));
     const firmOffers = await steps.run("firm-offers/intent-v1", async () => {
       const offers: { offer: Offer; seller: string }[] = [];
       for (const item of shortlist) {
@@ -164,7 +166,7 @@ export class Workflow {
       const attempt = await steps.run("approval/" + offer.id, async key => {
         try {
           return await this.platform.post("/negotiations/" + offer.negotiationId + "/approvals", {
-            offerId: offer.id, revision: offer.revision, expectedBuyerRequestRevision: request.revision,
+            offerId: offer.id, offerRevision: offer.revision, expectedBuyerRequestRevision: request.revision,
           }, key, c.approval);
         } catch (error) {
           if (error instanceof HttpError && [409, 410].includes(error.status)) return null;
@@ -208,13 +210,14 @@ export class Workflow {
 
     let revision = negotiation.revision;
     let counter: number | undefined;
-    const tiers = [...new Set([0.8, 0.9, 1].map(fraction => Math.max(1, Math.floor(item.askingPriceMinor * fraction))))];
+    const tiers = [...new Set([0.8, 0.9, 1].map(fraction => Math.max(1, Math.floor(item.askingMinor * fraction))))];
     for (const [round, tier] of tiers.entries()) {
       const amountMinor = Math.min(tier, counter ?? tier);
       if (amountMinor > request.budgetMinor) break;
       const step = base + "/round/" + round;
       const proposed = await steps.run(step + "/offer", key => this.platform.post(path + "/offers", {
-        kind: "propose", expectedRevision: revision, amountMinor, currency: request.currency,
+        kind: "propose", expectedRevision: revision, expectedListingRevision: item.revision,
+        amountMinor, currency: request.currency,
         expectedBuyerRequestRevision: request.revision,
       }, key, c.offer));
       if (proposed.negotiationId !== negotiation.id || proposed.actor !== "buyer" ||
@@ -231,10 +234,10 @@ export class Workflow {
       if (reply.negotiationId !== negotiation.id) throw new SellerProtocolError("Offer reply binding mismatch");
       if (reply.type === "offer.decline") return null;
       const authoritative = await steps.run(step + "/reply", async () => {
-        const seen = new Set<string>();
-        let cursor: string | undefined;
+        const seen = new Set<number>();
+        let cursor: number | undefined;
         do {
-          const query = cursor ? "?" + new URLSearchParams({ cursor }) : "";
+          const query = cursor ? "?" + new URLSearchParams({ cursor: String(cursor) }) : "";
           const history = await this.platform.get(path + "/offers" + query, historyPage);
           const matching = history.items.find(offer => offer.id === reply.offerId &&
             offer.negotiationId === negotiation.id && offer.revision === reply.revision &&
@@ -267,6 +270,16 @@ export class Workflow {
     const deal = await this.platform.get(path, c.deal);
     if (deal.id !== dealId || deal.status !== "approved") return { status: "inactive_deal" };
     const seller = deal.sellerAgentId;
+    if (!seller || !this.peers.has(seller)) throw new Error("Deal has no configured seller agent");
+    const searchWindow = await steps.run("meetup-search-window", async () => {
+      if (deal.meetupWindow) return deal.meetupWindow;
+      const now = Date.now();
+      return {
+        startAt: new Date(now).toISOString(),
+        endAt: new Date(now + 30 * 86_400_000).toISOString(),
+        timeZone: deal.timeZone,
+      };
+    });
     const acknowledgement = await this.exchange(steps, "deal-approved", seller, deal.negotiationId, {
       type: "deal.approved", negotiationId: deal.negotiationId, dealId,
     });
@@ -275,21 +288,21 @@ export class Workflow {
       throw new Error("Deal acknowledgement binding mismatch");
     }
     const reply = c.meetupReply.parse(await this.exchange(steps, "meetup-options", seller, deal.negotiationId, {
-      type: "meetup.options.request", dealId, dateWindow: deal.meetupWindow, timeZone: deal.timeZone,
+      type: "meetup.options.request", dealId, dateWindow: searchWindow, timeZone: deal.timeZone,
     }));
     if (reply.dealId !== dealId) throw new Error("Meetup reply binding mismatch");
     const slotId = await steps.run("booking-intent", async () => {
       const options = await this.platform.get(path + "/meetup-options", c.meetupOptions);
       const window = deal.preauthorizedWindow;
-      if (!window || window.timeZone !== deal.timeZone || !live(options.expiresAt) || !live(reply.expiresAt)) return null;
-      const slot = options.slots.filter(slot => reply.slotIds.includes(slot.id) &&
+      if (!window || window.timeZone !== deal.timeZone || !options.expiresAt || !live(options.expiresAt) || !live(reply.expiresAt)) return null;
+      const slot = options.slots.filter(slot => reply.slotIds.includes(slot.slotId) &&
         slot.timeZone === deal.timeZone &&
-        Date.parse(slot.startAt) >= Date.parse(deal.meetupWindow.startAt) &&
-        Date.parse(slot.endAt) <= Date.parse(deal.meetupWindow.endAt) &&
-        Date.parse(slot.startAt) >= Date.parse(window.startAt) && Date.parse(slot.endAt) <= Date.parse(window.endAt) &&
-        Date.parse(slot.startAt) < Date.parse(slot.endAt) && live(slot.startAt))
-        .sort((left, right) => Date.parse(left.startAt) - Date.parse(right.startAt) || left.id.localeCompare(right.id))[0];
-      return slot?.id ?? null;
+        Date.parse(slot.startsAt) >= Date.parse(searchWindow.startAt) &&
+        Date.parse(slot.endsAt) <= Date.parse(searchWindow.endAt) &&
+        Date.parse(slot.startsAt) >= Date.parse(window.startAt) && Date.parse(slot.endsAt) <= Date.parse(window.endAt) &&
+        Date.parse(slot.startsAt) < Date.parse(slot.endsAt) && live(slot.startsAt))
+        .sort((left, right) => Date.parse(left.startsAt) - Date.parse(right.startsAt) || left.slotId.localeCompare(right.slotId))[0];
+      return slot?.slotId ?? null;
     });
     if (!slotId) return { status: "awaiting_buyer_slot_selection" };
     const booking = await steps.run("book-meetup", async key => {

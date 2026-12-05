@@ -13,33 +13,33 @@ export const windowSchema = z.object({ startAt: instant, endAt: instant, timeZon
 export const buyerRequest = z.object({
   id, revision, status: z.enum(["active", "canceled", "closed"]),
   query: z.string().max(1000), budgetMinor: money, currency: currency.default("MYR"),
-  location: z.string(), attributes: attributes.default({}),
+  location: z.string().nullable(), attributes: attributes.default({}),
 });
-export const matches = z.object({ items: z.array(z.object({ listingId: id })).max(100) });
+export const matches = z.object({ items: z.array(z.object({ id })).max(100) });
 export const listing = z.object({
-  id, sellerAgentId: id, status: z.enum(["published", "unavailable", "archived"]),
-  title: z.string().max(500), location: z.string().max(500),
+  id, revision, sellerAgentId: id.nullable(), status: z.enum(["published", "draft", "sold", "archived"]),
+  title: z.string().max(500), location: z.string().max(500).nullable(),
   description: z.string().max(8000).optional(),
-  askingPriceMinor: money, currency, attributes,
+  askingMinor: money, currency, attributes,
 });
 export const negotiation = z.object({ id, revision });
 export const offer = z.object({
   id, negotiationId: id, revision, amountMinor: money, currency,
   kind: z.enum(["propose", "counter", "firm"]), actor: z.enum(["buyer", "seller"]),
-  conditions: z.array(z.string().max(1000)).max(10).optional(),
+  conditions: z.string().max(2000),
   expiresAt: instant.nullable(),
 });
 export const approval = z.object({ id, expiresAt: instant });
 export const deal = z.object({
-  id, negotiationId: id, sellerAgentId: id,
+  id, negotiationId: id, sellerAgentId: id.nullable(),
   status: z.enum(["approved", "canceled"]),
   timeZone: z.string().default("Asia/Kuala_Lumpur"),
-  meetupWindow: windowSchema,
+  meetupWindow: windowSchema.optional(),
   preauthorizedWindow: windowSchema.optional(),
 });
 export const meetupOptions = z.object({
-  expiresAt: instant,
-  slots: z.array(z.object({ id, startAt: instant, endAt: instant, timeZone: z.string() })),
+  expiresAt: instant.nullable(),
+  slots: z.array(z.object({ slotId: id, startsAt: instant, endsAt: instant, timeZone: z.string() })),
 });
 export const meetup = z.object({
   id, dealId: id, bookingVersion: revision, status: z.enum(["confirmed", "canceled"]),

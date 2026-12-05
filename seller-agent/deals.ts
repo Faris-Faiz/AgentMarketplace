@@ -20,6 +20,12 @@ export class DealError extends Error {
   }
 }
 
+// Concede a fixed fraction of asking only when the concession stays within policy.
+export function firmPrice(ask: number, floor: number, bid: number) {
+  const discounted = Math.ceil(ask * 5 / 6);
+  return bid >= ask || discounted < floor ? ask : discounted;
+}
+
 export class Deals {
   private db: DatabaseSync;
   private key: Buffer;
@@ -93,11 +99,7 @@ export class Deals {
       ).get(listingId, buyer);
       if (Number(count?.total) >= 3) throw new DealError(429, 'negotiation_limit');
 
-      // The seller selects a public asking price and an internal floor.
-      // A fixed concession avoids returning the floor on a low bid.
-      const counter = Math.ceil(listing.ask * 5 / 6);
-      const price = amount >= listing.ask ? listing.ask
-        : counter >= listing.floor ? counter : listing.ask;
+      const price = firmPrice(listing.ask, listing.floor, amount);
       const terms: Terms = {
         id: randomUUID(), listingId, seller, buyer, revision: listing.revision,
         currency: listing.currency, title: listing.title, area: listing.area,

@@ -48,9 +48,13 @@ From a transactional outbox after the corresponding database write commits, subm
 
 The route returns HTTP 202 with `jobId`. Replaying the same request and revision or the same approved deal returns the existing job ID. Use `GET /internal/jobs/{jobId}` with the same credential to read the job state and result.
 
-REST paths are under `/v1`. Exact response projections are defined in [contracts.ts](src/contracts.ts) and [workflow.ts](src/workflow.ts). The matches and offer history routes return an `items` array. Match items contain `listingId`. Offer history items contain the immutable offer actor, kind, revision, amount, currency, and expiry. Paginated offer history responses include `nextCursor`. The deal projection includes a meetup search window and includes `preauthorizedWindow` only when the buyer granted that permission. Use UTC timestamps and integer minor units for money.
+REST paths are under `/v1`. Exact response projections are defined in [contracts.ts](src/contracts.ts) and [workflow.ts](src/workflow.ts). The matches and offer history routes return an `items` array. Each match uses the published listing’s `id`. Listing detail includes `askingMinor` and the registered `sellerAgentId` used to select its A2A peer. Offer history items contain the immutable offer actor, kind, revision, amount, currency, and expiry. Paginated offer history responses include `nextCursor`. When the deal supplies no scheduling window, the buyer asks for options in the next 30 days. An agent may book only within an explicit `preauthorizedWindow`. With the current platform the buyer chooses a slot in the app. Use UTC timestamps and integer minor units for money.
 
 The platform must implement idempotency for create requests and revalidate listing availability, buyer request state, exact offer revision and expiry, and slot authorization before committing. The buyer sends `expectedBuyerRequestRevision` when creating negotiations, proposals, and approvals so the platform can reject writes after the buyer changes or cancels a request. Apply idempotency replay checks before validating new writes so a retry can recover an already committed response. The harness uses stable idempotency keys and persists checkpoints in PostgreSQL. The platform owns reservation, decision, and booking state.
+
+## Test the integrated transaction
+
+On Node 24, install the lockfile dependencies with `npm ci` in `platform/`, `seller-agent/`, and `buyer-harness/`. Run `npm run test:integration` in `buyer-harness/`. This starts both HTTP services on loopback, exercises the buyer workflow with offline intent responses and in-memory checkpoints, and creates a temporary SQLite database. It covers missing listing facts, bargaining, exact-offer approval, seller-provided meetup options, human booking and the seller notification.
 
 ## Buyer intent verification
 
