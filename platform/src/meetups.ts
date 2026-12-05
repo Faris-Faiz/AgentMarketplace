@@ -1,7 +1,6 @@
-import type { Pool, PoolClient } from 'pg'
 import { z } from 'zod'
 import { actor, db, fail, tx } from './shared.ts'
-import type { Actor, App } from './shared.ts'
+import type { Actor, App, DbClient } from './shared.ts'
 
 const ids = z.object({ id: z.uuid() })
 const slot = z.object({
@@ -36,22 +35,22 @@ const notification = z.object({
 })
 
 type Deal = { buyer_id: string; seller_id: string }
-type SlotRow = { slot_id: string; venue: string; time_zone: string; starts_at: Date; ends_at: Date }
-type OptionRow = SlotRow & { expires_at: Date }
+type SlotRow = { slot_id: string; venue: string; time_zone: string; starts_at: string; ends_at: string }
+type OptionRow = SlotRow & { expires_at: string }
 type MeetupRow = SlotRow & {
   id: string
   deal_id: string
   status: 'confirmed' | 'canceled'
   booking_version: number
   cancel_reason: string | null
-  updated_at: Date
+  updated_at: string
 }
 type NotificationRow = {
   id: string
   meetup_id: string
   kind: 'meetup.confirmed' | 'meetup.canceled'
-  created_at: Date
-  read_at: Date | null
+  created_at: string
+  read_at: string | null
 }
 
 function requireParticipant(deal: Deal | undefined, who: Actor, label: string) {
@@ -60,9 +59,9 @@ function requireParticipant(deal: Deal | undefined, who: Actor, label: string) {
   }
 }
 
-async function loadDeal(connection: Pool | PoolClient, id: string, who: Actor, lock = false) {
-  const { rows } = await connection.query<Deal>(
-    `SELECT buyer_id, seller_id FROM deals WHERE id = $1 ${lock ? 'FOR UPDATE' : ''}`,
+function loadDeal(connection: DbClient, id: string, who: Actor) {
+  const { rows } = connection.query<Deal>(
+    'SELECT buyer_id, seller_id FROM deals WHERE id = $1',
     [id],
   )
   const deal = rows[0]
@@ -70,10 +69,10 @@ async function loadDeal(connection: Pool | PoolClient, id: string, who: Actor, l
   return deal
 }
 
-async function loadMeetup(connection: Pool | PoolClient, id: string, who: Actor, lock = false) {
-  const { rows } = await connection.query<MeetupRow & Deal>(
+function loadMeetup(connection: DbClient, id: string, who: Actor) {
+  const { rows } = connection.query<MeetupRow & Deal>(
     `SELECT m.*, d.buyer_id, d.seller_id FROM meetups m JOIN deals d ON d.id = m.deal_id
-     WHERE m.id = $1 ${lock ? 'FOR UPDATE OF m' : ''}`,
+     WHERE m.id = $1`,
     [id],
   )
   const row = rows[0]
@@ -81,8 +80,9 @@ async function loadMeetup(connection: Pool | PoolClient, id: string, who: Actor,
   return row
 }
 
+const utcNow = "strftime('%Y-%m-%dT%H:%M:%fZ','now')"
 const availableSlots = `
-  s.starts_at > clock_timestamp() AND s.ends_at > s.starts_at
+  s.starts_at > ${utcNow} AND s.ends_at > s.starts_at
   AND NOT EXISTS (SELECT 1 FROM meetups m WHERE m.slot_id = s.id AND m.status = 'confirmed')
 `
 
@@ -91,8 +91,8 @@ function slotDetails(row: SlotRow) {
     slotId: row.slot_id,
     venue: row.venue,
     timeZone: row.time_zone,
-    startsAt: row.starts_at.toISOString(),
-    endsAt: row.ends_at.toISOString(),
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
   }
 }
 
@@ -101,7 +101,7 @@ function optionDetails(dealId: string, rows: OptionRow[]) {
     dealId,
     slotIds: rows.map(row => row.slot_id),
     slots: rows.map(slotDetails),
-    expiresAt: rows[0]?.expires_at.toISOString() ?? null,
+    expiresAt: rows[0]?.expires_at ?? null,
   }
 }
 
@@ -127,31 +127,30 @@ function inboxDetails(row: NotificationRow) {
     id: row.id,
     meetupId: row.meetup_id,
     kind: row.kind,
-    createdAt: row.created_at.toISOString(),
-    readAt: row.read_at?.toISOString() ?? null,
+    createdAt: row.created_at,
+    readAt: row.read_at,
     unread: row.read_at === null,
   }
 }
 
-async function recordMeetupChange(client: PoolClient, row: MeetupRow, deal: Deal) {
+function recordMeetupChange(client: DbClient, row: MeetupRow, deal: Deal) {
   const { id, booking_version: version, status } = row
   const participants = [deal.buyer_id, deal.seller_id]
-  await client.query(
-    `INSERT INTO meetup_calendar_outbox (meetup_id, user_id, booking_version, event_id, action)
-     SELECT $1, participant, $2, event_id, $3
-     FROM unnest($4::uuid[], $5::text[]) AS event(participant, event_id)`,
-    [id, version, status === 'confirmed' ? 'upsert' : 'cancel', participants,
-      participants.map(userId => calendarEventId(id, userId))],
-  )
-  await client.query(
-    `INSERT INTO notifications (meetup_id, user_id, kind)
-     SELECT $1, unnest($2::uuid[]), $3`,
-    [id, status === 'confirmed' ? [deal.seller_id] : participants, `meetup.${status}`],
-  )
+  for (const userId of participants) {
+    client.query(
+      `INSERT INTO meetup_calendar_outbox (meetup_id, user_id, booking_version, event_id, action)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [id, userId, version, calendarEventId(id, userId), status === 'confirmed' ? 'upsert' : 'cancel'],
+    )
+  }
+  for (const userId of status === 'confirmed' ? [deal.seller_id] : participants) {
+    client.query('INSERT INTO notifications (meetup_id, user_id, kind) VALUES ($1, $2, $3)',
+      [id, userId, `meetup.${status}`])
+  }
 }
 
-function icsDate(date: Date) {
-  return date.toISOString().replace(/[-:]|\.\d{3}/g, '')
+function icsDate(date: string) {
+  return date.replace(/[-:]|\.\d{3}/g, '')
 }
 
 function icsText(value: string) {
@@ -180,12 +179,12 @@ export function registerMeetups(app: App) {
     schema: { params: ids, response: { 200: options } },
   }, async request => {
     const { id } = request.params
-    const deal = await loadDeal(db, id, actor(request))
-    const { rows } = await db.query<OptionRow>(
+    const deal = loadDeal(db, id, actor(request))
+    const { rows } = db.query<OptionRow>(
       `SELECT o.* FROM meetup_options o
        JOIN slots s ON s.id = o.slot_id AND s.seller_id = $2
          AND (s.venue, s.time_zone, s.starts_at, s.ends_at) = (o.venue, o.time_zone, o.starts_at, o.ends_at)
-       WHERE o.deal_id = $1 AND o.expires_at > clock_timestamp() AND ${availableSlots}
+       WHERE o.deal_id = $1 AND o.expires_at > ${utcNow} AND ${availableSlots}
        ORDER BY o.starts_at, o.slot_id`,
       [id, deal.seller_id],
     )
@@ -204,34 +203,29 @@ export function registerMeetups(app: App) {
   }, async (request, reply) => {
     const who = actor(request)
     if (who.role !== 'seller' || who.kind !== 'agent') fail(403, 'FORBIDDEN', 'Seller agent required')
-    const { id } = request.params
-    const { expiresAt } = request.body
+    const id = request.params.id.toLowerCase()
+    const expiresAt = new Date(request.body.expiresAt).toISOString()
     const slotIds = [...new Set(request.body.slotIds.map(value => value.toLowerCase()))]
     const rows = await tx(async client => {
-      const deal = await loadDeal(client, id, who, true)
-      const confirmed = await client.query(
+      const deal = loadDeal(client, id, who)
+      const confirmed = client.query(
         `SELECT 1 FROM meetups WHERE deal_id = $1 AND status = 'confirmed'`, [id],
       )
       if (confirmed.rowCount) fail(409, 'DEAL_BOOKED', 'Deal already has a confirmed meetup')
-      await client.query(
-        'SELECT id FROM slots WHERE seller_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE',
-        [deal.seller_id, slotIds],
-      )
-      const expiry = await client.query('SELECT 1 WHERE $1::timestamptz > clock_timestamp()', [expiresAt])
+      const expiry = client.query(`SELECT 1 WHERE $1 > ${utcNow}`, [expiresAt])
       if (!expiry.rowCount) fail(410, 'OPTIONS_EXPIRED', 'Meetup options have expired')
-      await client.query('DELETE FROM meetup_options WHERE deal_id = $1', [id])
-      const result = await client.query<OptionRow>(
+      client.query('DELETE FROM meetup_options WHERE deal_id = $1', [id])
+      const result = client.query(
         `INSERT INTO meetup_options (deal_id, slot_id, venue, time_zone, starts_at, ends_at, expires_at)
          SELECT $1, s.id, s.venue, s.time_zone, s.starts_at, s.ends_at, $4 FROM slots s
-         WHERE s.seller_id = $2 AND s.id = ANY($3::uuid[]) AND ${availableSlots}
-         ORDER BY s.starts_at, s.id
-         RETURNING *`,
-        [id, deal.seller_id, slotIds, expiresAt],
+         WHERE s.seller_id = $2 AND s.id IN (SELECT value FROM json_each($3)) AND ${availableSlots}`,
+        [id, deal.seller_id, JSON.stringify(slotIds), expiresAt],
       )
       if (result.rowCount !== slotIds.length) fail(409, 'SLOT_UNAVAILABLE', 'A selected slot is unavailable')
-      return result.rows
+      return client.query<OptionRow>(`SELECT * FROM meetup_options WHERE deal_id = $1
+        ORDER BY starts_at, slot_id`, [id]).rows
     })
-    return reply.code(201).send(optionDetails(id.toLowerCase(), rows))
+    return reply.code(201).send(optionDetails(id, rows))
   })
 
   app.post('/v1/deals/:id/meetups', {
@@ -242,36 +236,32 @@ export function registerMeetups(app: App) {
     const { id } = request.params
     const { slotId } = request.body
     const row = await tx(async client => {
-      const deal = await loadDeal(client, id, who, true)
-      const confirmed = await client.query(
+      const deal = loadDeal(client, id, who)
+      const confirmed = client.query(
         `SELECT 1 FROM meetups WHERE deal_id = $1 AND status = 'confirmed'`, [id],
       )
       if (confirmed.rowCount) fail(409, 'DEAL_BOOKED', 'Deal already has a confirmed meetup')
-      const offered = await client.query(
-        `SELECT 1 FROM meetup_options WHERE deal_id = $1 AND slot_id = $2`, [id, slotId],
+      const { rows: [offered] } = client.query<{ active: number }>(
+        `SELECT expires_at > ${utcNow} AS active FROM meetup_options WHERE deal_id = $1 AND slot_id = $2`,
+        [id, slotId],
       )
-      if (!offered.rowCount) fail(409, 'SLOT_NOT_OFFERED', 'Slot is outside the offered options')
-      await client.query('SELECT id FROM slots WHERE id = $1 FOR UPDATE', [slotId])
-      const active = await client.query(
-        `SELECT 1 FROM meetup_options
-         WHERE deal_id = $1 AND slot_id = $2 AND expires_at > clock_timestamp()`, [id, slotId],
-      )
-      if (!active.rowCount) fail(410, 'OPTIONS_EXPIRED', 'Meetup options have expired')
-      const { rows } = await client.query<MeetupRow>(
+      if (!offered) fail(409, 'SLOT_NOT_OFFERED', 'Slot is outside the offered options')
+      if (!offered.active) fail(410, 'OPTIONS_EXPIRED', 'Meetup options have expired')
+      const { rows } = client.query<MeetupRow>(
         `INSERT INTO meetups (deal_id, slot_id, venue, time_zone, starts_at, ends_at)
          SELECT o.deal_id, s.id, s.venue, s.time_zone, s.starts_at, s.ends_at
          FROM meetup_options o JOIN slots s ON s.id = o.slot_id
            AND (s.venue, s.time_zone, s.starts_at, s.ends_at) = (o.venue, o.time_zone, o.starts_at, o.ends_at)
          WHERE o.deal_id = $1 AND s.seller_id = $2 AND s.id = $3
-           AND o.expires_at > clock_timestamp() AND ${availableSlots}
+           AND o.expires_at > ${utcNow} AND ${availableSlots}
          ON CONFLICT DO NOTHING
          RETURNING *`,
         [id, deal.seller_id, slotId],
       )
       if (!rows.length) fail(409, 'SLOT_UNAVAILABLE', 'Selected slot is unavailable')
       const booked = rows[0]
-      await client.query('DELETE FROM meetup_options WHERE deal_id = $1', [id])
-      await recordMeetupChange(client, booked, deal)
+      client.query('DELETE FROM meetup_options WHERE deal_id = $1', [id])
+      recordMeetupChange(client, booked, deal)
       return booked
     })
     return reply.code(201).send(meetupDetails(row, who.userId))
@@ -281,7 +271,7 @@ export function registerMeetups(app: App) {
     schema: { params: ids, response: { 200: meetup } },
   }, async request => {
     const who = actor(request)
-    return meetupDetails(await loadMeetup(db, request.params.id, who), who.userId)
+    return meetupDetails(loadMeetup(db, request.params.id, who), who.userId)
   })
 
   app.post('/v1/meetups/:id/cancel', {
@@ -295,17 +285,17 @@ export function registerMeetups(app: App) {
     if (who.kind !== 'user') fail(403, 'FORBIDDEN', 'Participant session required')
     const { reason, version } = request.body
     const row = await tx(async client => {
-      const current = await loadMeetup(client, request.params.id, who, true)
+      const current = loadMeetup(client, request.params.id, who)
       if (current.booking_version !== version || current.status !== 'confirmed') {
         fail(409, 'BOOKING_CONFLICT', 'Meetup status or version changed')
       }
-      const { rows } = await client.query<MeetupRow>(
+      const { rows } = client.query<MeetupRow>(
         `UPDATE meetups SET status = 'canceled', cancel_reason = $2,
-           booking_version = booking_version + 1, updated_at = clock_timestamp()
+           booking_version = booking_version + 1, updated_at = ${utcNow}
          WHERE id = $1 RETURNING *`,
         [current.id, reason],
       )
-      await recordMeetupChange(client, rows[0], current)
+      recordMeetupChange(client, rows[0], current)
       return rows[0]
     })
     return meetupDetails(row, who.userId)
@@ -319,7 +309,7 @@ export function registerMeetups(app: App) {
   }, async (request, reply) => {
     const who = actor(request)
     if (who.kind !== 'user') fail(403, 'FORBIDDEN', 'Participant session required')
-    const row = await loadMeetup(db, request.params.id, who)
+    const row = loadMeetup(db, request.params.id, who)
     const calendar = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
@@ -355,9 +345,9 @@ export function registerMeetups(app: App) {
     const who = actor(request)
     if (who.kind !== 'user') fail(403, 'FORBIDDEN', 'User session required')
     const { cursor, limit } = request.query
-    const { rows } = await db.query<NotificationRow>(
+    const { rows } = db.query<NotificationRow>(
       `SELECT id, meetup_id, kind, created_at, read_at FROM notifications
-       WHERE user_id = $1 AND ($2::uuid IS NULL OR (created_at, id) < (
+       WHERE user_id = $1 AND ($2 IS NULL OR (created_at, id) < (
          SELECT created_at, id FROM notifications WHERE id = $2 AND user_id = $1
        ))
        ORDER BY created_at DESC, id DESC LIMIT $3`,
@@ -377,8 +367,8 @@ export function registerMeetups(app: App) {
     const who = actor(request)
     if (who.kind !== 'user') fail(403, 'FORBIDDEN', 'User session required')
     return tx(async client => {
-      const { rows } = await client.query<NotificationRow>(
-        `UPDATE notifications SET read_at = COALESCE(read_at, clock_timestamp())
+      const { rows } = client.query<NotificationRow>(
+        `UPDATE notifications SET read_at = COALESCE(read_at, ${utcNow})
          WHERE id = $1 AND user_id = $2 RETURNING id, meetup_id, kind, created_at, read_at`,
         [request.params.id, who.userId],
       )

@@ -1,85 +1,65 @@
 import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
-import pg from 'pg'
+import { buildApp } from '../src/app.ts'
+import { db, hash } from '../src/shared.ts'
 
 test('meetup selection, booking races, retries and participant access', async t => {
-  const url = new URL(process.env.DATABASE_URL ??
-    `postgresql://marketplace:marketplace@127.0.0.1:${process.env.MARKETPLACE_DB_PORT ?? 55432}/marketplace`)
-  const admin = new pg.Pool({ connectionString: url.href })
-  const schema = `meetup_test_${randomUUID().replaceAll('-', '')}`
-  await admin.query(`CREATE SCHEMA ${schema}`)
-  url.searchParams.set('options', `-c search_path=${schema},public`)
-  process.env.DATABASE_URL = url.href
-  const { db, hash } = await import('../src/shared.ts')
-  t.after(async () => {
-    try {
-      await db.end()
-      await admin.query(`DROP SCHEMA ${schema} CASCADE`)
-    } finally {
-      await admin.end()
-    }
-  })
-
-  const migrations = new URL('../migrations/', import.meta.url)
-  for (const file of (await readdir(migrations)).filter(name => /^\d+.*\.sql$/.test(name)).sort()) {
-    await db.query(await readFile(new URL(file, migrations), 'utf8'))
-  }
-  const { buildApp } = await import('../src/app.ts')
   const app = await buildApp()
   t.after(() => app.close())
+  const fixtureTime = Date.now()
+  const timeAt = (hours: number) => new Date(fixtureTime + hours * 3_600_000).toISOString()
+  const expiresAt = timeAt(1)
 
-  async function account(role: 'buyer' | 'seller') {
+  function account(role: 'buyer' | 'seller') {
     const id = randomUUID()
-    await db.query('INSERT INTO accounts (id, role, display_name) VALUES ($1, $2, $2)', [id, role])
+    db.query('INSERT INTO accounts (id, role, display_name) VALUES ($1, $2, $2)', [id, role])
     const session = randomBytes(32).toString('base64url')
     const agent = randomBytes(32).toString('base64url')
-    await db.query(`INSERT INTO credentials (token_hash, user_id, kind, scopes, expires_at)
-      VALUES ($1, $3, 'user', '{}', now() + interval '1 hour'),
-             ($2, $3, 'agent', $4, now() + interval '1 hour')`,
-    [hash(session), hash(agent), id, ['deals:read', 'deals:write', 'meetups:read', 'meetup-options:write']])
+    db.query(`INSERT INTO credentials (token_hash, user_id, kind, scopes, expires_at)
+      VALUES ($1, $3, 'user', '[]', $5), ($2, $3, 'agent', $4, $5)`,
+    [hash(session), hash(agent), id, JSON.stringify(['deals:read', 'deals:write', 'meetups:read', 'meetup-options:write']), expiresAt])
     return { id, session: `Session ${session}`, agent: `Bearer ${agent}` }
   }
 
-  const [buyerA, buyerB, seller, outsider] = await Promise.all([
-    account('buyer'), account('buyer'), account('seller'), account('seller'),
-  ])
+  const buyerA = account('buyer')
+  const buyerB = account('buyer')
+  const seller = account('seller')
+  const outsider = account('seller')
 
-  async function deal(buyerId: string) {
-    const { rows: [row] } = await db.query<{ id: string }>(`WITH listing AS (
-      INSERT INTO listings (seller_id, title, asking_minor, floor_minor, status)
-      VALUES ($2, 'Fixture item', 10000, 5000, 'sold') RETURNING id
-    ), buyer_request AS (
-      INSERT INTO buyer_requests (buyer_id, budget_minor) VALUES ($1, 12000) RETURNING id
-    ), negotiation AS (
-      INSERT INTO negotiations (buyer_request_id, listing_id, buyer_id, seller_id, status, revision)
-      SELECT buyer_request.id, listing.id, $1, $2, 'agreed', 1 FROM buyer_request, listing RETURNING id
-    ), offer AS (
-      INSERT INTO offers (negotiation_id, revision, kind, amount_minor, currency,
-                          listing_revision, item_title, conditions, expires_at)
-      SELECT id, 1, 'firm', 8000, 'MYR', 1, 'Fixture item', 'Payment at meetup', now() + interval '1 hour'
-      FROM negotiation RETURNING id
-    ), approval AS (
-      INSERT INTO approvals (offer_id, listing_id, status, decided_at, decision_source)
-      SELECT offer.id, listing.id, 'approved', now(), 'app' FROM offer, listing RETURNING id
-    )
-    INSERT INTO deals (buyer_id, seller_id, listing_id, offer_id, approval_id)
-    SELECT $1, $2, listing.id, offer.id, approval.id FROM listing, offer, approval RETURNING id`, [buyerId, seller.id])
+  function deal(buyerId: string) {
+    const { rows: [listing] } = db.query<{ id: string }>(`INSERT INTO listings
+      (seller_id, title, asking_minor, floor_minor, status)
+      VALUES ($1, 'Fixture item', 10000, 5000, 'sold') RETURNING id`, [seller.id])
+    const { rows: [request] } = db.query<{ id: string }>(`INSERT INTO buyer_requests (buyer_id, budget_minor)
+      VALUES ($1, 12000) RETURNING id`, [buyerId])
+    const { rows: [negotiation] } = db.query<{ id: string }>(`INSERT INTO negotiations
+      (buyer_request_id, listing_id, buyer_id, seller_id, status, revision)
+      VALUES ($1, $2, $3, $4, 'agreed', 1) RETURNING id`, [request.id, listing.id, buyerId, seller.id])
+    const { rows: [offer] } = db.query<{ id: string }>(`INSERT INTO offers
+      (negotiation_id, revision, kind, amount_minor, currency, listing_revision, item_title, conditions, expires_at)
+      VALUES ($1, 1, 'firm', 8000, 'MYR', 1, 'Fixture item', 'Payment at meetup', $2) RETURNING id`,
+    [negotiation.id, expiresAt])
+    const { rows: [approval] } = db.query<{ id: string }>(`INSERT INTO approvals
+      (offer_id, listing_id, status, decided_at, decision_source)
+      VALUES ($1, $2, 'approved', $3, 'app') RETURNING id`, [offer.id, listing.id, timeAt(0)])
+    const { rows: [row] } = db.query<{ id: string }>(`INSERT INTO deals
+      (buyer_id, seller_id, listing_id, offer_id, approval_id) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    [buyerId, seller.id, listing.id, offer.id, approval.id])
     return row.id
   }
 
-  async function slot(sellerId: string) {
+  const venue = 'Hall, bay; 2\\A\r\nEND:VEVENT\n' + '会合'.repeat(30)
+  const timeZone = 'Pacific/Auckland'
+  function slot(sellerId: string, start = 24) {
     const id = randomUUID()
-    const venue = 'Hall, bay; 2\\A\r\nEND:VEVENT\n' + '会合'.repeat(30)
-    await db.query(`INSERT INTO slots (id, seller_id, venue, starts_at, ends_at)
-      VALUES ($1, $2, $3, now() + interval '1 day', now() + interval '25 hours')`, [id, sellerId, venue])
+    db.query(`INSERT INTO slots (id, seller_id, venue, starts_at, ends_at, time_zone)
+      VALUES ($1, $2, $3, $4, $5, $6)`, [id, sellerId, venue, timeAt(start), timeAt(start + 1), timeZone])
     return id
   }
 
-  const [dealA, dealB, dealC, slotA, slotB, slotC, foreignSlot] = await Promise.all([
-    deal(buyerA.id), deal(buyerB.id), deal(buyerA.id), slot(seller.id), slot(seller.id), slot(seller.id), slot(outsider.id),
-  ])
+  const [dealA, dealB, dealC] = [deal(buyerA.id), deal(buyerB.id), deal(buyerA.id)]
+  const [slotA, slotB, slotC, foreignSlot] = [slot(seller.id), slot(seller.id), slot(seller.id, 23), slot(outsider.id)]
 
   function send(method: 'GET' | 'POST' | 'PATCH', url: string, authorization?: string,
     payload?: Record<string, unknown>, key = randomUUID()) {
@@ -91,7 +71,6 @@ test('meetup selection, booking races, retries and participant access', async t 
 
   const optionsUrl = (id: string) => `/v1/deals/${id}/meetup-options`
   const bookingUrl = (id: string) => `/v1/deals/${id}/meetups`
-  const expiresAt = new Date(Date.now() + 60 * 60_000).toISOString()
   const propose = (id: string, slotIds: string[], authorization = seller.agent, expiry = expiresAt) =>
     send('POST', optionsUrl(id), authorization, { slotIds, expiresAt: expiry })
   const book = (id: string, slotId: string, authorization: string, key?: ReturnType<typeof randomUUID>) =>
@@ -102,8 +81,19 @@ test('meetup selection, booking races, retries and participant access', async t 
   expectStatus(await propose(dealA, [slotA], seller.session), 403)
   expectStatus(await propose(dealA, [slotA], outsider.agent), 404)
   expectStatus(await propose(dealA, [slotA], seller.agent, new Date(0).toISOString()), 410)
-  expectStatus(await propose(dealA, [slotA]), 201)
-  expectStatus(await propose(dealA, [foreignSlot]), 409)
+  expectStatus(await propose(dealA, [slotA], seller.agent, timeAt(7).replace('Z', '+08:00')), 410)
+  expectStatus(await propose(dealA, [slotA], seller.agent, expiresAt.slice(0, -1)), 400)
+  const sortedSlots = [slotC, ...[slotA, slotB].sort()]
+  const proposed = await propose(dealA.toUpperCase(), [...sortedSlots.toReversed(), slotA.toUpperCase()],
+    seller.agent, timeAt(9).replace('Z', '+08:00'))
+  expectStatus(proposed, 201)
+  assert.equal(proposed.json().dealId, dealA)
+  assert.equal(proposed.json().expiresAt, expiresAt)
+  assert.deepEqual(proposed.json().slotIds, sortedSlots)
+  assert.deepEqual(proposed.json().slots[0], { slotId: slotC, venue, timeZone, startsAt: timeAt(23), endsAt: timeAt(24) })
+  assert.deepEqual((await send('GET', optionsUrl(dealA), buyerA.agent)).json(), proposed.json())
+  expectStatus(await propose(dealA.toUpperCase(), [slotA]), 201)
+  expectStatus(await propose(dealA, [slotB, foreignSlot]), 409)
   assert.deepEqual((await send('GET', optionsUrl(dealA), buyerA.agent)).json().slotIds, [slotA])
   expectStatus(await send('GET', optionsUrl(dealA), buyerB.session), 404)
   expectStatus(await book(dealA, slotB, buyerA.session), 409)
@@ -115,13 +105,14 @@ test('meetup selection, booking races, retries and participant access', async t 
     { dealId: dealA, buyer: buyerA, key: randomUUID() },
     { dealId: dealB, buyer: buyerB, key: randomUUID() },
   ]
-  const race = await Promise.all(contenders.map(entry => book(entry.dealId, slotA, entry.buyer.session, entry.key)))
+  const race = await Promise.all(contenders.map(entry => book(entry.dealId, slotA.toUpperCase(), entry.buyer.session, entry.key)))
   assert.deepEqual(race.map(response => response.statusCode).sort(), [201, 409], race.map(r => r.body).join('\n'))
   const winningIndex = race.findIndex(response => response.statusCode === 201)
   const winner = contenders[winningIndex]
   const loser = contenders[1 - winningIndex]
   const confirmed = race[winningIndex].json()
-  const replay = await book(winner.dealId, slotA, winner.buyer.session, winner.key)
+  assert.equal(confirmed.dealId, winner.dealId)
+  const replay = await book(winner.dealId, slotA.toUpperCase(), winner.buyer.session, winner.key)
   expectStatus(replay, 201)
   assert.deepEqual(replay.json(), confirmed)
   expectStatus(await book(winner.dealId, slotB, winner.buyer.session, winner.key), 409)
@@ -130,6 +121,9 @@ test('meetup selection, booking races, retries and participant access', async t 
   const sellerRead = await send('GET', meetupUrl, seller.session)
   expectStatus(sellerRead, 200)
   assert.equal(sellerRead.json().slotId, slotA)
+  assert.equal(sellerRead.json().startsAt, timeAt(24))
+  assert.equal(sellerRead.json().endsAt, timeAt(25))
+  assert.equal(sellerRead.json().timeZone, timeZone)
   assert.notEqual(sellerRead.json().calendarEventId, confirmed.calendarEventId)
   const dealRead = await send('GET', `/v1/deals/${winner.dealId}`, winner.buyer.session)
   expectStatus(dealRead, 200)
@@ -153,6 +147,7 @@ test('meetup selection, booking races, retries and participant access', async t 
     assert.match(calendar.headers['content-type'] as string, /^text\/calendar/)
     const unfolded = calendar.body.replaceAll('\r\n ', '')
     assert.match(unfolded, new RegExp(`UID:${eventId}@marketplace\\r\\n`))
+    assert.ok(unfolded.includes(`DTSTART:${timeAt(24).replace(/[-:]|\.\d{3}/g, '')}\r\n`))
     assert.ok(unfolded.includes('LOCATION:Hall\\, bay\\; 2\\\\A\\nEND:VEVENT\\n'))
     assert.ok(calendar.body.split('\r\n').every(line => Buffer.byteLength(line) <= 75))
   }
@@ -169,7 +164,12 @@ test('meetup selection, booking races, retries and participant access', async t 
   const marked = await send('PATCH', noticeUrl, seller.session, { read: true })
   expectStatus(marked, 200)
   assert.equal(marked.json().unread, false)
-  assert.ok(marked.json().readAt)
+  assert.equal(new Date(marked.json().readAt).toISOString(), marked.json().readAt)
+  const markedAgain = await send('PATCH', `/v1/notifications/${notice.id.toUpperCase()}`,
+    seller.session, { read: true })
+  expectStatus(markedAgain, 200)
+  assert.deepEqual(markedAgain.json(), marked.json())
+  db.query('UPDATE notifications SET created_at = $1 WHERE id = $2', [timeAt(-1), notice.id])
 
   const cancelUrl = `${meetupUrl}/cancel`
   const canceled = { reason: 'Schedule changed', version: 1 }
@@ -186,16 +186,24 @@ test('meetup selection, booking races, retries and participant access', async t 
   const cancellationIcs = await send('GET', `${meetupUrl}/calendar.ics`, winner.buyer.session)
   assert.match(cancellationIcs.body.replaceAll('\r\n ', ''), new RegExp(`UID:${confirmed.calendarEventId}@marketplace\\r\\n`))
   assert.match(cancellationIcs.body, /SEQUENCE:1\r\nSTATUS:CANCELLED/)
+  const sellerNotices = (await inbox(seller.session)).json().items
+  assert.equal(sellerNotices.length, 2)
+  assert.equal(sellerNotices[0].kind, 'meetup.canceled')
+  assert.equal(sellerNotices[1].id, notice.id)
   const sellerPage = (await inbox(seller.session, '?limit=1')).json()
-  assert.equal(sellerPage.items[0].kind, 'meetup.canceled')
-  assert.equal((await inbox(seller.session, `?limit=1&cursor=${sellerPage.nextCursor}`)).json().items[0].id, notice.id)
+  assert.deepEqual(sellerPage, { items: [sellerNotices[0]], nextCursor: sellerNotices[0].id })
+  assert.deepEqual((await inbox(seller.session, `?limit=1&cursor=${sellerPage.nextCursor.toUpperCase()}`)).json(),
+    { items: [sellerNotices[1]], nextCursor: null })
   assert.equal((await inbox(winner.buyer.session)).json().items[0].kind, 'meetup.canceled')
-  const { rows: jobs } = await db.query(`SELECT user_id, booking_version, event_id, action
-    FROM meetup_calendar_outbox WHERE meetup_id = $1 ORDER BY booking_version, user_id`, [confirmed.id])
+  const { rows: jobs } = db.query<{ user_id: string; booking_version: number; event_id: string; action: string }>(
+    `SELECT user_id, booking_version, event_id, action FROM meetup_calendar_outbox
+     WHERE meetup_id = $1 ORDER BY booking_version, user_id`, [confirmed.id],
+  )
   assert.equal(jobs.length, 4)
   assert.deepEqual(jobs.map(job => [job.booking_version, job.action]), [
     [1, 'upsert'], [1, 'upsert'], [2, 'cancel'], [2, 'cancel'],
   ])
+  assert.deepEqual(jobs.slice(0, 2).map(job => job.user_id), [seller.id, winner.buyer.id].sort())
   assert.deepEqual(jobs.slice(0, 2).map(job => job.event_id), jobs.slice(2).map(job => job.event_id))
   const reopenedKey = randomUUID()
   const concurrentRetry = await Promise.all([
@@ -206,9 +214,11 @@ test('meetup selection, booking races, retries and participant access', async t 
   assert.equal(concurrentRetry[0].body, concurrentRetry[1].body)
 
   expectStatus(await propose(dealC, [slotB, slotC]), 201)
-  await db.query('UPDATE meetup_options SET expires_at = now() WHERE deal_id = $1 AND slot_id = $2', [dealC, slotB])
+  db.query(`UPDATE meetup_options SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE deal_id = $1 AND slot_id = $2`, [dealC, slotB])
+  assert.deepEqual((await send('GET', optionsUrl(dealC), buyerA.session)).json().slotIds, [slotC])
   expectStatus(await book(dealC, slotB, buyerA.session), 410)
-  await db.query("UPDATE slots SET venue = 'New venue' WHERE id = $1", [slotC])
+  db.query("UPDATE slots SET venue = 'New venue' WHERE id = $1", [slotC])
   expectStatus(await book(dealC, slotC, buyerA.session), 409)
   expectStatus(await propose(dealC, [slotB, slotC]), 201)
   const sameDeal = await Promise.all([book(dealC, slotB, buyerA.session), book(dealC, slotC, buyerA.session)])
