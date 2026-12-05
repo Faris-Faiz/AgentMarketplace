@@ -1,0 +1,47 @@
+<template>
+  <link rel="stylesheet" href="assets/market.css">
+  <style>
+    #root { position:absolute; inset:0; }
+    .agent-thread { position:absolute; left:225px; right:225px; top:126px; height:824px; padding:30px 40px; }
+    .agent-thread-head { display:flex; justify-content:space-between; align-items:center; gap:20px; padding-bottom:22px; border-bottom:3px solid var(--navy); }
+    .agent-thread-head h1 { font-size:53px; letter-spacing:-.055em; }
+    .agent-prices { position:relative; display:grid; gap:18px; margin-top:30px; }
+    .agent-message { width:640px; border:3px solid var(--navy); padding:20px 25px; border-radius:20px; background:var(--soft); }
+    .agent-message.seller-message { justify-self:end; background:var(--lime); }
+    .agent-message .amount { display:block; font-size:72px; font-weight:850; line-height:1; letter-spacing:-.06em; margin-top:7px; }
+    .agent-message p { margin-top:10px; font-size:31px; }
+    .agent-status { position:absolute; bottom:30px; left:40px; right:40px; display:flex; align-items:center; justify-content:space-between; padding:17px 22px; border-radius:14px; background:var(--navy); color:var(--paper); }
+    .agent-status strong { font-size:38px; }
+    .agent-trace { position:absolute; left:656px; top:64px; width:118px; height:165px; }
+    .agent-handoff { transform-origin:50% 90%; }
+  </style>
+  <div id="root" data-composition-id="negotiate" data-width="1920" data-height="1080">
+    <section class="stage night">
+      <div id="deal-window" class="surface agent-thread">
+        <div class="agent-thread-head"><h1>Mechanical keyboard</h1><span class="chip">Agent negotiation</span></div>
+        <div class="agent-prices">
+          <div id="deal-offer" class="agent-message"><div class="eyebrow">Buyer agent · Offer</div><strong class="amount">RM130</strong><p>“Would you take RM130?”</p></div>
+          <svg class="agent-trace" viewBox="0 0 118 165" aria-hidden="true" data-layout-ignore><path id="deal-trace" d="M8 11h47c20 0 32 12 32 33v92m-15-17 15 17 15-17" fill="none" stroke="#2638f1" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1.2" stroke-dashoffset="1.1"/></svg>
+          <div id="deal-counter" class="agent-message seller-message"><div class="eyebrow">Seller agent · Counter</div><strong class="amount">RM145</strong><p>“I can do RM145.”</p></div>
+        </div>
+        <div id="deal-firm" class="agent-status agent-handoff"><strong>Firm offer · RM145</strong><span class="chip lime">Calling buyer ↗</span></div>
+      </div>
+      <div id="deal-wipe" class="wipe night" data-layout-ignore></div>
+    </section>
+  </div>
+  <script>
+    {
+      const tl = gsap.timeline({ paused:true });
+      tl.fromTo("#deal-window", {x:90,autoAlpha:0}, {x:0,autoAlpha:1,duration:.46,ease:"power4.out"}, 0);
+      tl.fromTo("#deal-offer", {x:-39,autoAlpha:0}, {x:0,autoAlpha:1,duration:.38,ease:"power3.out"}, .21);
+      tl.to("#deal-trace", {attr:{"stroke-dashoffset":0},duration:.56,ease:"power2.inOut"}, .58);
+      tl.fromTo("#deal-counter", {x:55,autoAlpha:0}, {x:0,autoAlpha:1,duration:.42,ease:"power4.out"}, 1.07);
+      tl.fromTo("#deal-firm", {scaleX:.8,y:22,autoAlpha:0}, {scaleX:1,y:0,autoAlpha:1,duration:.42,ease:"power4.out"}, 2.28);
+      tl.to(".agent-prices", {autoAlpha:0,duration:.14,ease:"power2.in"}, 3.37);
+      tl.to("#deal-firm", {y:-320,scale:.56,duration:.42,ease:"power2.inOut"}, 3.45);
+      tl.fromTo("#deal-wipe", {clipPath:"inset(100% 0 0 0)"}, {clipPath:"inset(0% 0 0 0)",duration:.37,ease:"power2.inOut"}, 3.61);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["negotiate"] = tl;
+    }
+  </script>
+</template>

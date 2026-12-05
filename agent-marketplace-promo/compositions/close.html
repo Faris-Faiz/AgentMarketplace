@@ -1,0 +1,33 @@
+<template>
+  <link rel="stylesheet" href="assets/market.css">
+  <style>
+    #root { position:absolute; inset:0; }
+    .brand-lockup { position:absolute; inset:0 175px; display:flex; flex-direction:column; justify-content:center; align-items:center; text-align:center; padding-bottom:36px; }
+    .brand-token { width:138px; height:138px; padding:28px; border-radius:30px; background:var(--navy); color:var(--lime); margin-bottom:34px; }
+    .brand-token svg { display:block; width:100%; height:100%; }
+    .brand-name { font-size:131px; font-weight:850; line-height:1; letter-spacing:-.073em; }
+    .brand-line { margin-top:27px; font-size:40px; font-weight:750; }
+    .brand-rim { position:absolute; inset:75px 91px; border:3px solid var(--navy); border-radius:42px; }
+  </style>
+  <div id="root" data-composition-id="close" data-width="1920" data-height="1080">
+    <section class="stage sold">
+      <div id="close-rim" class="brand-rim" data-layout-ignore></div>
+      <div class="brand-lockup">
+        <div id="close-token" class="brand-token" aria-hidden="true"><svg viewBox="0 0 83 83" fill="none"><path d="M14 42l18 18 38-39" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h1 id="close-name" class="brand-name">Agent Marketplace</h1>
+        <p id="close-line" class="brand-line">Your agents shop and negotiate. You decide.</p>
+      </div>
+    </section>
+  </div>
+  <script>
+    {
+      const tl = gsap.timeline({ paused:true });
+      tl.fromTo("#close-token", {x:470,y:122,scale:.52,rotation:-14}, {x:0,y:0,scale:1,rotation:0,duration:.56,ease:"power4.out"}, 0);
+      tl.fromTo("#close-rim", {scale:.94,opacity:0}, {scale:1,opacity:1,duration:.57,ease:"power3.out"}, .09);
+      tl.fromTo("#close-name", {y:37,clipPath:"inset(0 0 100% 0)"}, {y:0,clipPath:"inset(0 0 0% 0)",duration:.45,ease:"power4.out"}, .31);
+      tl.fromTo("#close-line", {y:14,autoAlpha:0}, {y:0,autoAlpha:1,duration:.3,ease:"power3.out"}, .49);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["close"] = tl;
+    }
+  </script>
+</template>

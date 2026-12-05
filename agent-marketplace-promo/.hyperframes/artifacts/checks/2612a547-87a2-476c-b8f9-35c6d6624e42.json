@@ -1,0 +1,219 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "filesScanned": 6
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "duration": 20,
+    "samples": [
+      0.2,
+      0.55,
+      1.3,
+      2.85,
+      3.8,
+      4.4,
+      5.25,
+      6.4,
+      7.85,
+      8.35,
+      9.6,
+      10.7,
+      11.8,
+      12.15,
+      12.8,
+      14.5,
+      15.7,
+      16.45,
+      16.9,
+      17.45,
+      18.7,
+      19.9
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 0,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      0.2,
+      4.4,
+      9.6,
+      14.5,
+      19.9
+    ],
+    "checked": 34,
+    "passed": 34
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"PRIVATE Bargaining rules Minimum price · RM140 Enable bar...\" (10 words) is on screen 2.53 s (±0.01 s), under its 2.63 s floor: hold it about 0.5 s + 0.3 s a word (3.50 s here) before it leaves or changes; see references/motion.md.",
+        "text": "PRIVATE Bargaining rules Minimum price · RM140 Enable bargaining Agent ready",
+        "selector": "div.seller-settings",
+        "dataAttributes": {},
+        "sourceFile": "compositions/terms.html",
+        "bbox": {
+          "x": 901.55,
+          "y": 661.78,
+          "width": 167.6099999999999,
+          "height": 33.75
+        },
+        "time": 5.469,
+        "words": 10,
+        "seconds": 2.531,
+        "floorSeconds": 2.625,
+        "measured": [
+          {
+            "time": 5.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 5.25,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 5.375,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 5.5,
+            "opacity": 0.81,
+            "heightPx": 34
+          },
+          {
+            "time": 5.625,
+            "opacity": 0.99,
+            "heightPx": 34
+          },
+          {
+            "time": 5.75,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 5.875,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 7.5,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 7.625,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 7.75,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 7.875,
+            "opacity": 1,
+            "heightPx": 34
+          },
+          {
+            "time": 8,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.125,
+            "opacity": null,
+            "heightPx": null
+          },
+          {
+            "time": 8.25,
+            "opacity": null,
+            "heightPx": null
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 160
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": true,
+    "files": [
+      ".hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-00-at-0.2s.png",
+      ".hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-01-at-4.4s.png",
+      ".hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-02-at-9.6s.png",
+      ".hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-03-at-14.5s.png",
+      ".hyperframes/artifacts/snapshots/7083496d-b273-48a0-96ab-083258a9610c/frame-04-at-19.9s.png"
+    ],
+    "times": [
+      0.2,
+      4.4,
+      9.6,
+      14.5,
+      19.9
+    ],
+    "findingFiles": []
+  }
+}

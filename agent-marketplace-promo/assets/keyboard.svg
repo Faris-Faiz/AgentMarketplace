@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 345">
+  <defs>
+    <pattern id="keys" width="39" height="39" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="33" height="32" rx="5" fill="#f5f3df"/>
+      <path d="M10 13h8" stroke="#74778f" stroke-width="2" stroke-linecap="round"/>
+    </pattern>
+  </defs>
+  <rect x="18" y="41" width="624" height="253" rx="28" fill="#11183b"/>
+  <rect x="18" y="26" width="624" height="253" rx="28" fill="#282f58" stroke="#11183b" stroke-width="5"/>
+  <rect x="39" y="49" width="582" height="156" rx="6" fill="url(#keys)"/>
+  <rect x="42" y="52" width="33" height="32" rx="5" fill="#e2ff69"/>
+  <rect x="549" y="130" width="68" height="32" rx="5" fill="#e2ff69"/>
+  <path d="M567 145h22m-16-5-7 5 7 5" fill="none" stroke="#11183b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="42" y="208" width="109" height="32" rx="5" fill="#aeb8f4"/>
+  <rect x="158" y="208" width="266" height="32" rx="5" fill="#f5f3df"/>
+  <rect x="431" y="208" width="186" height="32" rx="5" fill="#aeb8f4"/>
+  <path d="M481 224h13m25 0h13m25 0h13" stroke="#282f58" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="600" cy="261" r="4" fill="#e2ff69"/>
+  <ellipse cx="330" cy="318" rx="212" ry="12" fill="#11183b" opacity=".12"/>
+</svg>

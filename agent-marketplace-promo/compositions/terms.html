@@ -1,0 +1,53 @@
+<template>
+  <link rel="stylesheet" href="assets/market.css">
+  <style>
+    #root { position:absolute; inset:0; }
+    .seller-window { position:absolute; inset:131px 172px 159px; overflow:hidden; display:grid; grid-template-rows:auto 1fr; }
+    .seller-header { display:flex; justify-content:space-between; align-items:center; padding:28px 40px; border-bottom:3px solid var(--navy); }
+    .seller-full { display:grid; grid-template-columns:626px 1fr; min-height:0; }
+    .seller-listing { padding:33px 40px; background:#e1e5ff; border-right:3px solid var(--navy); }
+    .seller-listing img { height:350px; }
+    .seller-listing h1 { font-size:59px; line-height:1; letter-spacing:-.06em; margin-bottom:24px; }
+    .seller-settings { position:relative; padding:45px 48px; }
+    .seller-settings h2 { font-size:67px; letter-spacing:-.06em; line-height:1; margin:14px 0 33px; }
+    .seller-settings p { font-size:32px; line-height:1.14; }
+    .seller-switch-row { display:flex; justify-content:space-between; align-items:center; gap:22px; border:3px solid var(--navy); border-radius:20px; padding:22px; margin-top:28px; font-size:32px; font-weight:750; }
+    .seller-switch { width:110px; height:55px; padding:5px; flex:none; border:2px solid var(--navy); border-radius:50px; background:#e1e5ff; }
+    .seller-switch i { display:block; width:40px; height:40px; border-radius:50%; background:var(--navy); }
+    .seller-pointer { top:572px; left:1644px; }
+    .seller-queued { margin-top:28px; }
+  </style>
+  <div id="root" data-composition-id="terms" data-width="1920" data-height="1080">
+    <section class="stage light">
+      <div id="terms-window" class="surface seller-window">
+        <div class="seller-header eyebrow"><span>Agent Marketplace / Seller desk</span><span class="chip"><i class="lamp"></i> Listing live</span></div>
+        <div class="seller-full">
+          <div class="seller-listing"><img id="terms-keyboard" class="product-art" src="assets/keyboard.svg" alt="Mechanical keyboard"><h1>Mechanical keyboard</h1><span class="chip lime">RM160 asking</span></div>
+          <div class="seller-settings">
+            <div class="eyebrow">Private</div><h2>Bargaining rules</h2>
+            <p>Minimum price · RM140</p>
+            <div class="seller-switch-row"><span>Negotiate</span><span id="terms-switch" class="seller-switch" aria-hidden="true"><i id="terms-knob"></i></span></div>
+            <div id="terms-queued" class="chip lime seller-queued"><i class="lamp"></i> Agent ready</div>
+          </div>
+        </div>
+      </div>
+      <svg id="terms-pointer" class="cursor seller-pointer" viewBox="0 0 64 77" aria-hidden="true" data-layout-ignore><path d="M7 5l50 42-24 4-11 20z"/></svg>
+      <div id="terms-wipe" class="wipe night" data-layout-ignore></div>
+    </section>
+  </div>
+  <script>
+    {
+      const tl = gsap.timeline({ paused:true });
+      tl.fromTo("#terms-window", {x:78,scale:.965,autoAlpha:0}, {x:0,scale:1,autoAlpha:1,duration:.51,ease:"power4.out"}, 0);
+      tl.fromTo("#terms-pointer", {x:84,y:218,autoAlpha:0}, {x:-42,y:-15,autoAlpha:1,duration:.62,ease:"power3.out"}, .48);
+      tl.to("#terms-switch", {backgroundColor:"#dcff61",duration:.22,ease:"power2.out"}, 1.25);
+      tl.to("#terms-knob", {x:55,duration:.24,ease:"power3.out"}, 1.25);
+      tl.to("#terms-pointer", {x:30,y:36,autoAlpha:0,duration:.34}, 1.45);
+      tl.fromTo("#terms-queued", {x:27,scale:.96,autoAlpha:0}, {x:0,scale:1,autoAlpha:1,duration:.35,ease:"power4.out"}, 1.4);
+      tl.to("#terms-window", {x:-146,duration:.54,ease:"power3.in"}, 3.42);
+      tl.fromTo("#terms-wipe", {clipPath:"inset(0 100% 0 0)"}, {clipPath:"inset(0 0% 0 0)",duration:.42,ease:"power2.inOut"}, 3.56);
+      window.__timelines = window.__timelines || {};
+      window.__timelines["terms"] = tl;
+    }
+  </script>
+</template>

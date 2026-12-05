@@ -1,0 +1,474 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 5,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "subcomposition_linked_style_names_root_id",
+        "severity": "warning",
+        "message": "The linked stylesheet \"assets/market.css\" has a rule on #root, the id of this sub-composition's root. The root is merged into its host when the composition is compiled, so that selector matches nothing (the same rule in an inline <style> is rewritten and works).",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/compositions/call.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move the #root rules into a <style> inside the <template>, where they are rewritten for the merged root, or select a child element of the root in the linked file instead of the root itself."
+      },
+      {
+        "code": "subcomposition_linked_style_names_root_id",
+        "severity": "warning",
+        "message": "The linked stylesheet \"assets/market.css\" has a rule on #root, the id of this sub-composition's root. The root is merged into its host when the composition is compiled, so that selector matches nothing (the same rule in an inline <style> is rewritten and works).",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/compositions/close.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move the #root rules into a <style> inside the <template>, where they are rewritten for the merged root, or select a child element of the root in the linked file instead of the root itself."
+      },
+      {
+        "code": "subcomposition_linked_style_names_root_id",
+        "severity": "warning",
+        "message": "The linked stylesheet \"assets/market.css\" has a rule on #root, the id of this sub-composition's root. The root is merged into its host when the composition is compiled, so that selector matches nothing (the same rule in an inline <style> is rewritten and works).",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/compositions/negotiate.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move the #root rules into a <style> inside the <template>, where they are rewritten for the merged root, or select a child element of the root in the linked file instead of the root itself."
+      },
+      {
+        "code": "subcomposition_linked_style_names_root_id",
+        "severity": "warning",
+        "message": "The linked stylesheet \"assets/market.css\" has a rule on #root, the id of this sub-composition's root. The root is merged into its host when the composition is compiled, so that selector matches nothing (the same rule in an inline <style> is rewritten and works).",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/compositions/shop.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move the #root rules into a <style> inside the <template>, where they are rewritten for the merged root, or select a child element of the root in the linked file instead of the root itself."
+      },
+      {
+        "code": "subcomposition_linked_style_names_root_id",
+        "severity": "warning",
+        "message": "The linked stylesheet \"assets/market.css\" has a rule on #root, the id of this sub-composition's root. The root is merged into its host when the composition is compiled, so that selector matches nothing (the same rule in an inline <style> is rewritten and works).",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "/Users/jarod/orca/workspaces/AgentMarketplace/stingray/agent-marketplace-promo/compositions/terms.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move the #root rules into a <style> inside the <template>, where they are rewritten for the merged root, or select a child element of the root in the linked file instead of the root itself."
+      }
+    ],
+    "filesScanned": 6
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "duration": 20,
+    "samples": [
+      0.5,
+      1.6,
+      3.5,
+      5.7,
+      7.5,
+      9.7,
+      11.5,
+      12.6,
+      15.5,
+      16.7,
+      18.8,
+      19.9
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 0,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      0.5,
+      3.5,
+      9.7,
+      15.5,
+      19.9
+    ],
+    "checked": 41,
+    "passed": 41
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 5,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 4 text elements stay under it for 0.5 s or more, the smallest \"Agent Marketplace\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Agent Marketplace",
+        "selector": "#shop-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/shop.html",
+        "bbox": {
+          "x": 192,
+          "y": 105,
+          "width": 278.28,
+          "height": 28
+        },
+        "time": 0,
+        "times": [
+          0,
+          0,
+          0.875,
+          1.125
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 3,
+        "elements": [
+          {
+            "selector": "#shop-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Agent Marketplace",
+            "fontPx": 24,
+            "time": 0,
+            "seconds": 3
+          },
+          {
+            "selector": "#shop-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "01 / Find it",
+            "fontPx": 24,
+            "time": 0,
+            "seconds": 3
+          },
+          {
+            "selector": "#shop-personal > strong:nth-of-type(1)",
+            "text": "PERSONAL",
+            "fontPx": 24,
+            "time": 0.875,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#shop-business > strong:nth-of-type(1)",
+            "text": "BUSINESS",
+            "fontPx": 24,
+            "time": 1.125,
+            "seconds": 1.875
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 7 text elements stay under it for 0.5 s or more, the smallest \"Agent Marketplace\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Agent Marketplace",
+        "selector": "section.stage.light > header:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/terms.html",
+        "bbox": {
+          "x": 192,
+          "y": 105,
+          "width": 278.28,
+          "height": 28
+        },
+        "time": 3,
+        "times": [
+          3,
+          3,
+          3.25,
+          3.375,
+          4,
+          4.125,
+          4.5
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 4,
+        "elements": [
+          {
+            "selector": "section.stage.light > header:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Agent Marketplace",
+            "fontPx": 24,
+            "time": 3,
+            "seconds": 4
+          },
+          {
+            "selector": "section.stage.light > header:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "02 / Set the terms",
+            "fontPx": 24,
+            "time": 3,
+            "seconds": 4
+          },
+          {
+            "selector": "#terms-buyer > div:nth-of-type(1)",
+            "text": "01 / Buyer",
+            "fontPx": 24,
+            "time": 3.25,
+            "seconds": 3.75
+          },
+          {
+            "selector": "#terms-seller > div:nth-of-type(1)",
+            "text": "02 / Seller",
+            "fontPx": 24,
+            "time": 3.375,
+            "seconds": 3.625
+          },
+          {
+            "selector": "#terms-budget > span:nth-of-type(1)",
+            "text": "My budget",
+            "fontPx": 24,
+            "time": 4,
+            "seconds": 3
+          },
+          {
+            "selector": "#terms-asking > span:nth-of-type(1)",
+            "text": "Asking price",
+            "fontPx": 24,
+            "time": 4.125,
+            "seconds": 2.875
+          },
+          {
+            "selector": "#terms-note",
+            "text": "Each agent follows its own side’s private limits.",
+            "fontPx": 26,
+            "time": 4.5,
+            "seconds": 2.5
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 4 text elements stay under it for 0.5 s or more, the smallest \"One keyboard / Two agents\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "One keyboard / Two agents",
+        "selector": "#negotiate-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/negotiate.html",
+        "bbox": {
+          "x": 192,
+          "y": 105,
+          "width": 409.23,
+          "height": 28
+        },
+        "time": 7,
+        "times": [
+          7,
+          7,
+          7,
+          7
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 4,
+        "elements": [
+          {
+            "selector": "#negotiate-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "One keyboard / Two agents",
+            "fontPx": 24,
+            "time": 7,
+            "seconds": 4
+          },
+          {
+            "selector": "#negotiate-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "03 / Negotiate",
+            "fontPx": 24,
+            "time": 7,
+            "seconds": 4
+          },
+          {
+            "selector": "div.exchange > article:nth-of-type(1) > div:nth-of-type(1)",
+            "text": "Buyer agent",
+            "fontPx": 24,
+            "time": 7,
+            "seconds": 4
+          },
+          {
+            "selector": "div.exchange > article:nth-of-type(2) > div:nth-of-type(1)",
+            "text": "Seller agent",
+            "fontPx": 24,
+            "time": 7,
+            "seconds": 4
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 3 text elements stay under it for 0.5 s or more, the smallest \"Firm offer / RM145\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Firm offer / RM145",
+        "selector": "section.stage.night > header:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/call.html",
+        "bbox": {
+          "x": 192,
+          "y": 105,
+          "width": 294.66,
+          "height": 28
+        },
+        "time": 11,
+        "times": [
+          11,
+          11,
+          11.125
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 5,
+        "elements": [
+          {
+            "selector": "section.stage.night > header:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Firm offer / RM145",
+            "fontPx": 24,
+            "time": 11,
+            "seconds": 5
+          },
+          {
+            "selector": "section.stage.night > header:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "04 / Human approval",
+            "fontPx": 24,
+            "time": 11,
+            "seconds": 5
+          },
+          {
+            "selector": "div.call-header > div:nth-of-type(1)",
+            "text": "Call from buyer agent",
+            "fontPx": 24,
+            "time": 11.125,
+            "seconds": 4.875
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 2 text elements stay under it for 0.5 s or more, the smallest \"Deal summary\" at 24 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Deal summary",
+        "selector": "#close-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/close.html",
+        "bbox": {
+          "x": 192,
+          "y": 105,
+          "width": 196.44,
+          "height": 28
+        },
+        "time": 16,
+        "times": [
+          16,
+          16
+        ],
+        "fontPx": 24,
+        "floorPx": 28,
+        "seconds": 4,
+        "elements": [
+          {
+            "selector": "#close-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(1)",
+            "text": "Deal summary",
+            "fontPx": 24,
+            "time": 16,
+            "seconds": 4
+          },
+          {
+            "selector": "#close-scene > div:nth-of-type(1) > section:nth-of-type(1) > header:nth-of-type(1) > span:nth-of-type(2)",
+            "text": "05 / Approved",
+            "fontPx": 24,
+            "time": 16,
+            "seconds": 4
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 160
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": true,
+    "files": [
+      ".hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-00-at-0.5s.png",
+      ".hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-01-at-3.5s.png",
+      ".hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-02-at-9.7s.png",
+      ".hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-03-at-15.5s.png",
+      ".hyperframes/artifacts/snapshots/8c91bd22-5414-4a50-a35a-e7f81ac34228/frame-04-at-19.9s.png"
+    ],
+    "times": [
+      0.5,
+      3.5,
+      9.7,
+      15.5,
+      19.9
+    ],
+    "findingFiles": []
+  }
+}
