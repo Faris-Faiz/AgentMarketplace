@@ -1,0 +1,92 @@
+# Marketplace platform
+
+The local first transaction runs from a published listing through a buyer request, negotiation, in-app approval, booked meetup, seller inbox and ICS download.
+
+## Start locally
+
+Use Node 24 and Docker Compose. From `platform/` run:
+
+```sh
+npm ci
+npm run demo
+```
+
+The API listens at `http://127.0.0.1:3001`. Use `GET /healthz` to check database connectivity and `GET /openapi.json` for OpenAPI 3.1 generated from the Fastify route schemas.
+
+The demo command starts PostgreSQL, applies the numbered migrations, seeds a published standing lamp and a future seller slot, and starts Fastify. The seed writes the listing ID, slot ID, user IDs, agent IDs and four random credentials to `.demo.json` with permissions `0600`. Credentials expire after 24 hours. Running `npm run db:seed` issues a fresh credential set and preserves existing transaction state. For another transaction after the standing lamp sells, publish another listing and create a fresh slot.
+
+For separate lifecycle commands:
+
+```sh
+docker compose up -d --wait
+npm run db:migrate
+npm run db:seed
+npm run dev
+```
+
+Set `PORT` or `HOST` to change the API listener. `MARKETPLACE_DB_PORT` changes the published local PostgreSQL port from its default of `55432`. `DATABASE_URL` overrides the platform's PostgreSQL connection string. Run `npm run typecheck` and `npm test` against the local PostgreSQL instance after migration.
+
+## Integration
+
+- Human calls use `Cookie: marketplace_session=<sessionToken>` in a browser or `Authorization: Session <sessionToken>` for local clients. Use a same-origin frontend proxy and set the demo session cookie on that origin when connecting a browser. `GET /v1/me` returns the session identity. `GET /v1/agents` returns its owned agent.
+- Agent tools send `Authorization: Bearer <agentToken>`. The credential carries role-specific operation scopes. Handlers also check party membership, ownership, human approval and booking authority. A caller never supplies its own buyer or seller ID.
+- Use integer MYR minor units. `14000` means RM140. Time fields accept ISO 8601 offsets and slot responses use UTC timestamps alongside the stored IANA time zone. Catalog pagination returns `items` and `nextCursor`.
+- Every `POST`, `PUT`, `PATCH` and `DELETE` takes an `Idempotency-Key` of 1 to 128 visible ASCII characters. Generate a fresh key per logical action. Retry with the same key, actor, method, path parameters, query and validated body. Successful retries replay the original response, including its status. A changed request with the same key returns `409 IDEMPOTENCY_CONFLICT`. A transaction rolled back due to an error leaves the key available for retry.
+- Feature modules use `actor(request)` for identity and await all mutation queries inside `tx(client => ...)` before returning or sending a response. Fastify commits the serialized success response and feature writes together. A concurrent request for the same key waits for the first transaction. Changes that dispatch external work should write a durable outbox entry in that transaction.
+- Seller sessions create drafts with `agentId`, title, asking price and floor, then publish using `expectedRevision`. Listing detail redacts the seller floor to other accounts. Buyer requests are private to their buyer and delegated agent. Discovery and matching exclude drafts and sold listings. The app increments the listing revision on edits, publishing and sale.
+
+## Submit the first transaction
+
+Run this in a second shell from `platform/` after the API starts. It uses `curl`, `jq` and `uuidgen`.
+
+```sh
+set -eu
+base=http://127.0.0.1:3001/v1
+buyer="Session $(jq -r .buyer.sessionToken .demo.json)"
+buyer_agent="Bearer $(jq -r .buyer.agentToken .demo.json)"
+seller_agent="Bearer $(jq -r .seller.agentToken .demo.json)"
+seller="Session $(jq -r .seller.sessionToken .demo.json)"
+listing_id=$(jq -r .listingId .demo.json)
+slot_id=$(jq -r .slotId .demo.json)
+
+post() {
+  curl -fsS "$base$1" -H "Authorization: $2" -H "Idempotency-Key: $(uuidgen)" \
+    -H 'Content-Type: application/json' -d "$3"
+}
+
+request=$(post /buyer-requests "$buyer" \
+  '{"query":"standing lamp","budgetMinor":14900,"currency":"MYR","location":"Kuala Lumpur"}')
+request_id=$(printf '%s' "$request" | jq -r .id)
+curl -fsS "$base/buyer-requests/$request_id/matches" -H "Authorization: $buyer_agent"
+
+negotiation=$(post /negotiations "$buyer_agent" \
+  "$(jq -cn --arg request "$request_id" --arg listing "$listing_id" '{buyerRequestId:$request,listingId:$listing}')")
+negotiation_id=$(printf '%s' "$negotiation" | jq -r .id)
+revision=$(printf '%s' "$negotiation" | jq -r .revision)
+offer=$(post "/negotiations/$negotiation_id/offers" "$seller_agent" \
+  "$(jq -cn --argjson revision "$revision" '{kind:"firm",amountMinor:12900,currency:"MYR",conditions:"Payment at meetup",expectedRevision:$revision}')")
+offer_id=$(printf '%s' "$offer" | jq -r .id)
+offer_revision=$(printf '%s' "$offer" | jq -r .revision)
+approval=$(post "/negotiations/$negotiation_id/approvals" "$buyer_agent" \
+  "$(jq -cn --arg id "$offer_id" --argjson revision "$offer_revision" '{offerId:$id,offerRevision:$revision}')")
+approval_id=$(printf '%s' "$approval" | jq -r .id)
+
+# The buyer verifies the presented terms before confirming.
+printf '%s\n' "$approval" | jq '{itemTitle,amountMinor,currency,conditions,offerRevision}'
+printf 'Approve these terms? [y/N] '
+read -r answer
+[ "$answer" = y ] || exit 0
+decision=$(post "/approvals/$approval_id/decision" "$buyer" \
+  "$(jq -cn --argjson revision "$offer_revision" '{decision:"yes",offerRevision:$revision}')")
+deal_id=$(printf '%s' "$decision" | jq -r .dealId)
+option_expiry=$(node -p 'new Date(Date.now() + 1_800_000).toISOString()')
+post "/deals/$deal_id/meetup-options" "$seller_agent" \
+  "$(jq -cn --arg id "$slot_id" --arg until "$option_expiry" '{slotIds:[$id],expiresAt:$until}')"
+meetup=$(post "/deals/$deal_id/meetups" "$buyer" "$(jq -cn --arg id "$slot_id" '{slotId:$id}')")
+meetup_id=$(printf '%s' "$meetup" | jq -r .id)
+
+curl -fsS "$base/notifications" -H "Authorization: $seller"
+curl -fsS "$base/meetups/$meetup_id/calendar.ics" -H "Authorization: $buyer"
+```
+
+This demo uses pre-provisioned credentials, an in-app decision, a local calendar outbox and ICS. The media, Twilio, Google Calendar provider and A2A transport integrations belong to later slices.

@@ -1,0 +1,5 @@
+node_modules/
+.env
+.env.*
+.demo.json
+.demo.json.*.tmp
